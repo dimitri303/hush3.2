@@ -4,6 +4,7 @@ export const ASSETS = {
   // v3.1: props are resized WebP (aspect ratio kept, so layout is unchanged).
   // The headphones and remote props are disabled in the scene; their images were removed in 3.1 (restore from git history to re-enable).
   books: 'books.webp',
+  sleeves: 'sleeves.webp',
   chair: 'chair.webp',
   clockAsset: 'clock.webp',
   plant: 'plant.webp',

@@ -1,4 +1,4 @@
-// Browser smoke test against the production build, served at /hush3.0/.
+// Browser smoke test against the production build, served at /hush3.2/.
 // Run with `pnpm test:e2e` after `pnpm build`. Covers what unit tests can't:
 // full screen in and out (desktop and touch), keyboard focus in Settings,
 // and radio station switching with a station that refuses CORS.
@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 const PORT = 4317;
-const BASE = `http://localhost:${PORT}/hush3.0/`;
+const BASE = `http://localhost:${PORT}/hush3.2/`;
 const STATIONS = [
   'https://ice2.somafm.com/groovesalad-128-mp3',
   'https://ice2.somafm.com/dronezone-128-mp3',

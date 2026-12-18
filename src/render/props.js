@@ -291,19 +291,28 @@ export function drawRecordPlayer() {
   cx.rotate(-0.06);
   cx.fillStyle = '#09080e';
   cx.fillRect(-sleeve.w / 2, -sleeve.h / 2, sleeve.w, sleeve.h);
-  const tr = tracks[state.musicTrack % tracks.length];
-  const sg = cx.createLinearGradient(-sleeve.w / 2, 0, sleeve.w / 2, 0);
-  sg.addColorStop(0, tr.coverHue);
-  sg.addColorStop(1, 'rgba(255,255,255,.08)');
-  cx.fillStyle = sg;
-  cx.fillRect(-sleeve.w / 2 + 5, -sleeve.h / 2 + 6, sleeve.w - 10, sleeve.h - 12);
-  cx.fillStyle = 'rgba(10,8,16,.72)';
-  cx.fillRect(-sleeve.w / 2 + 7, -sleeve.h / 2 + 8, sleeve.w - 14, sleeve.h - 16);
-  cx.fillStyle = tr.coverHue;
-  cx.fillRect(-sleeve.w / 2 + 10, sleeve.h / 2 - 16, sleeve.w - 20, 2);
-  cx.font = '7px sans-serif';
-  cx.fillStyle = '#d9ecff';
-  cx.fillText('HUSH', -sleeve.w / 2 + 10, sleeve.h / 2 - 21);
+  // Three vinyl jackets and one radio cover, with an inset to avoid atlas bleed.
+  const art = images.sleeves;
+  const index = state.musicSource === 'radio' ? 3 : state.musicTrack % 3;
+  const x = -sleeve.w / 2 + 3, y = -sleeve.h / 2 + 3;
+  if (art?.complete && art.naturalWidth) {
+    const side = art.naturalWidth / 2;
+    cx.globalAlpha = .84;
+    cx.drawImage(art, (index % 2) * side + 2, Math.floor(index / 2) * side + 2,
+      side - 4, side - 4, x, y, sleeve.w - 6, sleeve.h - 6);
+    cx.globalAlpha = 1;
+  } else {
+    cx.fillStyle = tracks[state.musicTrack % tracks.length].coverHue;
+    cx.fillRect(x, y, sleeve.w - 6, sleeve.h - 6);
+  }
+  cx.strokeStyle = 'rgba(243,211,186,.4)';
+  cx.lineWidth = 1;
+  cx.strokeRect(x, y, sleeve.w - 6, sleeve.h - 6);
+  cx.fillStyle = 'rgba(12,9,19,.81)';
+  cx.fillRect(x, y + sleeve.h - 19, sleeve.w - 6, 13);
+  cx.fillStyle = '#e3d6c9';
+  cx.font = 'bold 7px sans-serif';
+  cx.fillText(index === 3 ? 'HUSH FM' : tracks[index].title.toUpperCase(), x + 4, y + sleeve.h - 10, sleeve.w - 14);
   cx.restore();
 }
 

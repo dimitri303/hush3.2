@@ -1,8 +1,8 @@
-# Hush OS
+# Hush OS 3.2
 
 An ambient room for a second monitor: a quiet apartment above a neon city, drawn entirely with Canvas 2D. The light follows the real London day, the weather on the window can follow the real London weather, and the room reacts to it.
 
-**Live:** https://dimitri303.github.io/hush3.0/
+**Live:** https://dimitri303.github.io/hush3.2/
 
 ## Using it
 
@@ -26,13 +26,13 @@ Click things in the room to use them:
 Needs Node 20 or later.
 
 ```bash
-git clone https://github.com/dimitri303/hush3.0.git
-cd hush3.0
+git clone https://github.com/dimitri303/hush3.2.git
+cd hush3.2
 npx -y pnpm@10 install
 npx -y pnpm@10 dev
 ```
 
-Then open http://localhost:5173/hush3.0/.
+Then open http://localhost:5173/hush3.2/.
 
 Other commands: `pnpm build` (production build), `pnpm preview` (serve the build), `pnpm typecheck`, `pnpm test` (regression tests), `pnpm test:e2e` (browser smoke test, after a build) and `pnpm check:assets`. pnpm is pinned to version 10; version 12 fails to install.
 
