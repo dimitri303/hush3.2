@@ -254,13 +254,15 @@ export function drawHifiRack() {
     _gradHifiDisplay.addColorStop(0.55, 'rgba(20,25,40,.22)');
     _gradHifiDisplay.addColorStop(1, 'rgba(199,108,255,.18)');
   }
+  cx.fillStyle = '#100d0c';
+  cx.fillRect(disp.x, disp.y, disp.w, disp.h);
   cx.fillStyle = _gradHifiDisplay;
   cx.fillRect(disp.x, disp.y, disp.w, disp.h);
   cx.font = '8px sans-serif';
   cx.fillStyle = '#a7e4ff';
-  cx.fillText(state.musicSource === 'radio' ? getRadioStationName(state) : tr.title, disp.x + 6, disp.y + 9);
+  cx.fillText(state.musicSource === 'radio' ? getRadioStationName(state) : tr.title, disp.x + 3, disp.y + 9, disp.w - 38);
   cx.fillStyle = '#d593ff';
-  cx.fillText(state.musicSource.toUpperCase(), disp.x + disp.w - 42, disp.y + 9);
+  cx.fillText(state.musicSource.toUpperCase(), disp.x + disp.w - 31, disp.y + 9, 29);
   cx.restore();
 
   cx.fillStyle = 'rgba(98,198,255,.12)';
@@ -312,7 +314,7 @@ export function drawRecordPlayer() {
   cx.fillRect(x, y + sleeve.h - 19, sleeve.w - 6, 13);
   cx.fillStyle = '#e3d6c9';
   cx.font = 'bold 7px sans-serif';
-  cx.fillText(index === 3 ? 'HUSH FM' : tracks[index].title.toUpperCase(), x + 4, y + sleeve.h - 10, sleeve.w - 14);
+  cx.fillText(index === 3 ? 'FM' : tracks[index].title.toUpperCase(), x + 4, y + sleeve.h - 10, sleeve.w - 14);
   cx.restore();
 }
 

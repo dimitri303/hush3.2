@@ -4,7 +4,7 @@
 
 // v3.1: new key so the new 'alive' defaults reach browsers with old saved settings
 const LS_SETTINGS = 'hush_cityfx_settings_v2';
-const LS_QUADS    = 'hush_cityfx_quads';
+const LS_QUADS    = 'hush_cityfx_quads_32';
 const LS_MASKS    = 'hush_cityfx_masks';
 
 // ── Billboard catalogue (names + approximate regions for reference/resets) ────
@@ -15,13 +15,13 @@ export const CITY_BILLBOARDS = [
   { x: 1200, y: 400, w: 120, h:  80, name: 'rightStack'     },
 ];
 
-// Tuned perspective-correct quad corners, matched to the city-night.png asset.
+// Tuned perspective-correct quad corners, matched to the 3.2 city-night.webp asset.
 // Reset billboard uses these, not rectangular CITY_BILLBOARDS.
 const QUAD_DEFAULTS = [
-  { name: 'leftTower',      tl:{x:689,y:283}, tr:{x:767,y:289}, br:{x:767,y:321}, bl:{x:688,y:319} },
-  { name: 'midRightSquare', tl:{x:1105,y:324}, tr:{x:1152,y:323}, br:{x:1153,y:369}, bl:{x:1103,y:371} },
-  { name: 'lowerWide',      tl:{x:1141,y:505}, tr:{x:1249,y:506}, br:{x:1249,y:548}, bl:{x:1141,y:548} },
-  { name: 'rightStack',     tl:{x:1228,y:409}, tr:{x:1304,y:408}, br:{x:1304,y:459}, bl:{x:1231,y:460} },
+  { name: 'leftTower',      tl:{x:688,y:280}, tr:{x:769,y:285}, br:{x:769,y:326}, bl:{x:688,y:323} },
+  { name: 'midRightSquare', tl:{x:1107,y:324}, tr:{x:1153,y:326}, br:{x:1153,y:378}, bl:{x:1107,y:378} },
+  { name: 'lowerWide',      tl:{x:1144,y:508}, tr:{x:1255,y:508}, br:{x:1255,y:551}, bl:{x:1144,y:551} },
+  { name: 'rightStack',     tl:{x:1233,y:409}, tr:{x:1303,y:407}, br:{x:1303,y:464}, bl:{x:1233,y:464} },
 ];
 
 // ── Light mask zones — defines where window lights may appear ─────────────────
