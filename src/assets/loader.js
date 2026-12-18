@@ -23,7 +23,7 @@ export const ASSETS = {
 };
 
 // Higher-resolution exports use the same framing as the standard artwork.
-export const HIRES/ = {
+export const HIRES = {
   roomBackplate: 'room-backplate@2x.webp',
   cityNight: 'city-night@2x.webp',
   hifiRack: 'hifi-rack@2x.webp',
