@@ -22,11 +22,8 @@ export const ASSETS = {
   tv: 'tv.webp'
 };
 
-// v3.1: sharper versions of the images that are otherwise stretched on big or
-// high-density screens. Faithful 2× upscales (Real-ESRGAN x2plus) of the original
-// art, same framing and aspect ratio, so layout and hotspots are unchanged.
-// Loaded only when the screen has enough pixels to show the difference.
-export const HIRES = {
+// Higher-resolution exports use the same framing as the standard artwork.
+export const HIRES/ = {
   roomBackplate: 'room-backplate@2x.webp',
   cityNight: 'city-night@2x.webp',
   hifiRack: 'hifi-rack@2x.webp',
@@ -63,7 +60,7 @@ export function loadAssets(ui) {
       }
     };
     img.decoding = 'async';
-    img.src = ASSET_DIR + file;
+    img.src = ASSET_DIR + file + '?art=e9662992';
     images[key] = img;
   });
 }
