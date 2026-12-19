@@ -175,9 +175,9 @@ export function drawFlyingCars(cx, x, y, w, h, dt) {
 // ── Red aviation beacons on the tower tops ─────────────────────────────
 // Logical positions picked from the painted skyline (static city art).
 const BEACONS = [
-  { x: 671, y: 274, ph: 0.35 },
-  { x: 1134, y: 320, ph: 0.7 },
-  { x: 1329, y: 377, ph: 0.15 },
+  { x: 668, y: 267, ph: 0.35 },
+  { x: 1133, y: 312, ph: 0.7 },
+  { x: 1329, y: 376, ph: 0.15 },
 ];
 let _beacon = null;
 function beaconSprite() {

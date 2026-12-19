@@ -769,7 +769,7 @@ function drawCityTimeAtmosphere(x,y,w,h,horizon){
   if(tp.night>.01){
     cx.globalCompositeOperation='screen';
     const nightFog=cx.createLinearGradient(x,horizon,x,y+h);
-    nightFog.addColorStop(0,`rgba(80,10,140,${(.08*tp.night).toFixed(3)})`);
+    nightFog.addColorStop(0,`rgba(80,10,140,${(.04*tp.night).toFixed(3)})`);
     nightFog.addColorStop(1,`rgba(40,5,80,${(.04*tp.night).toFixed(3)})`);
     cx.fillStyle=nightFog; cx.fillRect(x,y,w,h);
   }
@@ -1043,7 +1043,7 @@ function drawCityDepthGrade(x,y,w,h,horizon, bloomMult=1){
   cx.globalCompositeOperation='screen';
   cx.globalAlpha=bloomMult;
   const bloom=cx.createRadialGradient(x+w*.5,horizon+h*.1,0,x+w*.5,horizon+h*.1,w*.7);
-  bloom.addColorStop(0,`rgba(190,60,255,${0.08*tp.night+0.05*tp.sunset})`);
+  bloom.addColorStop(0,`rgba(150,60,218,${0.04*tp.night+0.05*tp.sunset})`);
   bloom.addColorStop(0.45,`rgba(80,180,255,${0.04*tp.night+0.03*tp.sunset})`);
   bloom.addColorStop(1,'transparent');
   cx.fillStyle=bloom; cx.fillRect(x,y,w,h);

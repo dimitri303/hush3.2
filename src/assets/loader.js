@@ -60,7 +60,7 @@ export function loadAssets(ui) {
       }
     };
     img.decoding = 'async';
-    img.src = ASSET_DIR + file + (key === 'cityNight' ? '?art=rail32' : '?art=studio32');
+    img.src = ASSET_DIR + file + '?art=nocturne32';
     images[key] = img;
   });
 }

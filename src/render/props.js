@@ -751,7 +751,7 @@ export function drawAtmosphere() {
   const day = state.timeBlend.day, sunset = state.timeBlend.sunset, night = state.timeBlend.night;
   const g = cx.createLinearGradient(0, 0, 0, RH);
   g.addColorStop(0, `rgba(180,210,255,${0.10 * day})`);
-  g.addColorStop(0.5, `rgba(192,124,255,${0.09 * sunset + 0.04 * night})`);
+  g.addColorStop(0.5, `rgba(192,124,255,${0.065 * sunset + 0.013 * night})`);
   g.addColorStop(1, `rgba(30,12,58,${0.14 * night})`);
   cx.fillStyle = g;
   cx.fillRect(0, 0, RW, RH);
