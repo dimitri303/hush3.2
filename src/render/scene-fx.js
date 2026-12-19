@@ -66,12 +66,8 @@ export function getPhasedMoon(img, size) {
   const c = _moonSprite && _moonSprite.width === px ? _moonSprite : mk(px, px);
   const g = c.getContext('2d');
   g.clearRect(0, 0, px, px);
-  // The painted moon has its own shadow on the right, so build a full disc:
-  // the lit left half, plus a mirror of it on the right.
-  g.drawImage(img, 0, 0, img.naturalWidth / 2, img.naturalHeight, 0, 0, px / 2, px);
-  g.save(); g.translate(px, 0); g.scale(-1, 1);
-  g.drawImage(img, 0, 0, img.naturalWidth / 2, img.naturalHeight, 0, 0, px / 2, px);
-  g.restore();
+  // The full disc keeps its painted features as the phase mask moves.
+  g.drawImage(img, 0, 0, px, px);
   // Keep only the lit part. A little earthshine stays on the dark side.
   const r = px / 2, k = r * Math.cos(phase * Math.PI * 2);
   const lit = new Path2D();
