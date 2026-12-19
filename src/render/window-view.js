@@ -781,16 +781,12 @@ function drawCityTimeAtmosphere(x,y,w,h,horizon){
 // Each entry: x (0-1 across window), yTop, yBot (0-1 down window),
 // r,g,b of the neon colour, and a unique phase offset.
 export const NEON_ANCHORS = [
-  { x:0.09, yt:0.12, yb:0.72, r:255, g:140, b: 60, ph:0.00 }, // amber left
-  { x:0.19, yt:0.08, yb:0.65, r:255, g: 50, b:200, ph:1.10 }, // magenta
-  { x:0.28, yt:0.18, yb:0.60, r:255, g: 60, b:220, ph:2.30 }, // magenta
-  { x:0.38, yt:0.14, yb:0.55, r: 60, g:200, b:255, ph:0.80 }, // cyan
-  { x:0.48, yt:0.06, yb:0.70, r:255, g: 40, b:200, ph:3.50 }, // magenta tall
-  { x:0.54, yt:0.10, yb:0.68, r: 80, g:210, b:255, ph:1.70 }, // cyan
-  { x:0.66, yt:0.16, yb:0.58, r:255, g: 55, b:210, ph:2.90 }, // magenta
-  { x:0.74, yt:0.12, yb:0.62, r:255, g: 80, b:180, ph:0.40 }, // pink-magenta
-  { x:0.83, yt:0.10, yb:0.64, r: 60, g:190, b:255, ph:1.90 }, // cyan right
-  { x:0.90, yt:0.18, yb:0.55, r:255, g:150, b: 40, ph:3.10 }, // amber right
+  { x:0.115, yt:0.28, yb:0.57, r:255, g:174, b:102, ph:0.00 }, // left tower
+  { x:0.273, yt:0.31, yb:0.42, r:255, g:135, b: 91, ph:1.10 }, // sun
+  { x:0.642, yt:0.38, yb:0.49, r:135, g:208, b:231, ph:1.70 }, // moon
+  { x:0.712, yt:0.73, yb:0.84, r: 85, g:194, b:189, ph:0.40 }, // koi
+  { x:0.793, yt:0.53, yb:0.65, r:192, g:136, b:207, ph:1.90 }, // mountains
+  { x:0.879, yt:0.65, yb:0.80, r:117, g:198, b:224, ph:3.10 }, // right flats
 ];
 
 function drawNeonLife(x, y, w, h) {

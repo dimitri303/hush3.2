@@ -4,36 +4,36 @@
 
 // v3.1: new key so the new 'alive' defaults reach browsers with old saved settings
 const LS_SETTINGS = 'hush_cityfx_settings_v2';
-const LS_QUADS    = 'hush_cityfx_quads_32';
-const LS_MASKS    = 'hush_cityfx_masks';
+const LS_QUADS    = 'hush_cityfx_quads_32_dusk';
+const LS_MASKS    = 'hush_cityfx_masks_32_dusk';
 
 // ── Billboard catalogue (names + approximate regions for reference/resets) ────
 export const CITY_BILLBOARDS = [
-  { x: 680,  y: 200, w: 130, h: 120, name: 'leftTower'      },
-  { x: 1080, y: 310, w:  90, h:  90, name: 'midRightSquare' },
-  { x: 1130, y: 500, w: 140, h:  60, name: 'lowerWide'      },
-  { x: 1200, y: 400, w: 120, h:  80, name: 'rightStack'     },
+  { x: 673, y: 327, w: 92, h: 49, name: 'leftTower' },
+  { x: 1082, y: 360, w: 63, h: 50, name: 'midRightSquare' },
+  { x: 1124, y: 523, w: 131, h: 50, name: 'lowerWide' },
+  { x: 1232, y: 429, w: 89, h: 57, name: 'rightStack' },
 ];
 
 // Tuned perspective-correct quad corners, matched to the 3.2 city-night.webp asset.
 // Reset billboard uses these, not rectangular CITY_BILLBOARDS.
 const QUAD_DEFAULTS = [
-  { name: 'leftTower',      tl:{x:688,y:280}, tr:{x:769,y:285}, br:{x:769,y:326}, bl:{x:688,y:323} },
-  { name: 'midRightSquare', tl:{x:1107,y:324}, tr:{x:1153,y:326}, br:{x:1153,y:378}, bl:{x:1107,y:378} },
-  { name: 'lowerWide',      tl:{x:1144,y:508}, tr:{x:1255,y:508}, br:{x:1255,y:551}, bl:{x:1144,y:551} },
-  { name: 'rightStack',     tl:{x:1233,y:409}, tr:{x:1303,y:407}, br:{x:1303,y:464}, bl:{x:1233,y:464} },
+  { name: 'leftTower', tl:{x:673,y:327}, tr:{x:765,y:327}, br:{x:765,y:376}, bl:{x:673,y:376} },
+  { name: 'midRightSquare', tl:{x:1082,y:360}, tr:{x:1145,y:360}, br:{x:1145,y:410}, bl:{x:1082,y:410} },
+  { name: 'lowerWide', tl:{x:1124,y:523}, tr:{x:1255,y:523}, br:{x:1255,y:573}, bl:{x:1124,y:573} },
+  { name: 'rightStack', tl:{x:1232,y:429}, tr:{x:1321,y:429}, br:{x:1321,y:486}, bl:{x:1232,y:486} },
 ];
 
 // ── Light mask zones — defines where window lights may appear ─────────────────
 export const CITY_LIGHT_MASKS = [
-  { name: 'leftTallTower',   x: 510, y:  90, w: 180, h: 430 },
-  { name: 'leftMidTower',    x: 650, y: 210, w: 170, h: 330 },
-  { name: 'centreTallTower', x: 760, y:  80, w: 160, h: 500 },
-  { name: 'centreCluster',   x: 900, y: 280, w: 160, h: 300 },
-  { name: 'rightMidTower',   x:1060, y: 250, w: 140, h: 350 },
-  { name: 'rightLargeTower', x:1190, y: 150, w: 180, h: 420 },
-  { name: 'farRightCluster', x:1320, y: 320, w: 150, h: 250 },
-  { name: 'lowerCity',       x: 420, y: 470, w: 900, h: 130 },
+  { name: 'leftTallTower', x: 544, y: 295, w: 56, h: 186 },
+  { name: 'leftMidTower', x: 674, y: 390, w: 91, h: 184 },
+  { name: 'leftFlats', x: 433, y: 524, w: 161, h: 113 },
+  { name: 'centreCluster', x: 811, y: 546, w: 203, h: 66 },
+  { name: 'rightMidTower', x: 1083, y: 419, w: 69, h: 90 },
+  { name: 'rightLargeTower', x: 1263, y: 500, w: 68, h: 124 },
+  { name: 'farRightCluster', x: 1341, y: 485, w: 91, h: 117 },
+  { name: 'lowerCity', x: 735, y: 589, w: 667, h: 45 },
 ];
 
 // ── Settings ──────────────────────────────────────────────────────────────────

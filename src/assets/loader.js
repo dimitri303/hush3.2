@@ -60,7 +60,7 @@ export function loadAssets(ui) {
       }
     };
     img.decoding = 'async';
-    img.src = ASSET_DIR + file + '?art=e9662992';
+    img.src = ASSET_DIR + file + (key === 'cityNight' ? '?art=dusk32' : '?art=e9662992');
     images[key] = img;
   });
 }
