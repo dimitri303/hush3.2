@@ -781,12 +781,12 @@ function drawCityTimeAtmosphere(x,y,w,h,horizon){
 // Each entry: x (0-1 across window), yTop, yBot (0-1 down window),
 // r,g,b of the neon colour, and a unique phase offset.
 export const NEON_ANCHORS = [
-  { x:0.135, yt:0.24, yb:0.52, r:255, g: 68, b: 27, ph:0.00 }, // arcology
-  { x:0.216, yt:0.65, yb:0.74, r:255, g:127, b: 49, ph:1.10 }, // sun
-  { x:0.791, yt:0.20, yb:0.25, r: 59, g:202, b:222, ph:1.70 }, // upper deck
-  { x:0.827, yt:0.69, yb:0.77, r: 55, g:194, b:189, ph:0.40 }, // fish
-  { x:0.894, yt:0.25, yb:0.50, r:239, g: 43, b:108, ph:1.90 }, // crane
-  { x:0.786, yt:0.42, yb:0.45, r: 77, g:188, b:208, ph:3.10 }, // lower deck
+  { x:0.159, yt:0.075, yb:0.13, r: 53, g:182, b:236, ph:0.00 }, // sloping roof
+  { x:0.282, yt:0.35, yb:0.42, r: 68, g:164, b:234, ph:1.10 }, // left screen
+  { x:0.445, yt:0.30, yb:0.44, r:221, g: 44, b:137, ph:1.70 }, // vertical sign
+  { x:0.652, yt:0.42, yb:0.50, r: 40, g:180, b:203, ph:0.40 }, // fish
+  { x:0.831, yt:0.45, yb:0.61, r: 36, g:171, b:229, ph:1.90 }, // glass strip
+  { x:0.715, yt:0.72, yb:0.79, r:147, g:109, b:204, ph:3.10 }, // wide screen
 ];
 
 function drawNeonLife(x, y, w, h) {
