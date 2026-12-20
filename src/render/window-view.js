@@ -1,3 +1,4 @@
+import { cloudCover, paneTravel, rainSlope } from '../scene/weather-motion.js';
 // Window view: sky, city, weather on the glass, and the window frame.
 // Split out of app.js in v3.1. Shared values arrive through init() once,
 // and per-frame values (the current canvas context, debug flags) through bindFrame().
@@ -225,14 +226,13 @@ function drawHelicopter(x,y,w,h){
 
 function drawWindowAnimation(x,y,w,h){
   if(state.winAnim < 0.01) return;
-  const a = state.winAnim;
-  const ease = a*a*(3-2*a); // smoothstep
 
   cx.save();
   // Left panel slides left
   const panelW = w * 0.5;
-  const slideL = ease * panelW * 0.82;
-  const slideR = ease * panelW * 0.82;
+  const slideL = paneTravel(state.winAnim, w);
+  const slideR = slideL;
+  const ease = slideL / (w * 0.41);
 
   // Draw sliding window panels
   // Left panel
@@ -271,22 +271,29 @@ function drawWindowAnimation(x,y,w,h){
 
 
 
+// A feathered bank never exposes a straight edge, even at the wrap point.
+let bank;
 function drawFogBanks(x,y,w,h,horizon){
-  const tp=timeProfile();
-  if(tp.day>.8) return;
-  cx.save(); cx.beginPath(); cx.rect(x,y,w,h); cx.clip();
-  // 3 slow fog layers at different depths
-  for(let i=0;i<3;i++){
-    const fogY=horizon-h*.05+i*h*.08;
-    const drift=(state.t*.006*(i+1))%1;
-    const fogA=(0.04+i*.03)*(tp.night*.7+tp.sunset*.5+tp.day*.15);
-    const fg=cx.createLinearGradient(0,fogY-20,0,fogY+40);
-    fg.addColorStop(0,'transparent');
-    fg.addColorStop(0.4,`rgba(${i%2?'120,80,160':'80,100,140'},${fogA})`);
-    fg.addColorStop(1,'transparent');
-    cx.fillStyle=fg;
-    // Offset left/right with drift
-    cx.fillRect(x+(drift-.5)*w*.3-20,fogY-20,w*1.3,60);
+  const tp = timeProfile();
+  if (tp.day > 0.8) return;
+  if (!bank) {
+    bank = document.createElement('canvas');
+    bank.width = 320; bank.height = 48;
+    const g = bank.getContext('2d');
+    g.scale(160, 24);
+    const mist = g.createRadialGradient(1,1,0,1,1,1);
+    mist.addColorStop(0,'#887ca5');
+    mist.addColorStop(0.45,'rgba(120,128,168,0.63)');
+    mist.addColorStop(1,'rgba(105,116,157,0)');
+    g.fillStyle = mist; g.fillRect(0,0,2,2);
+  }
+  const density = cx.globalAlpha * (tp.night * 0.7 + tp.sunset * 0.5 + tp.day * 0.15);
+  cx.save();
+  for (let i=0; i<3; i++) {
+    const drift = Math.sin(state.t * (0.012 + i*0.006) + i*2.4);
+    const cy = horizon + h * (i * 0.075 - 0.035);
+    cx.globalAlpha = density * (0.075 + i * 0.034);
+    cx.drawImage(bank, x + w * (-0.34 + i*0.28 + drift*0.16), cy-34, w*1.12, 72);
   }
   cx.restore();
 }
@@ -338,6 +345,7 @@ function drawMoonArc(x, y, w, h, starA) {
   cx.restore();
 }
 
+let cover = null;
 export function drawWindowView(dt) {
   const {x,y,w,h} = layout.win;
   const horizon = y + h*.72;
@@ -354,12 +362,14 @@ export function drawWindowView(dt) {
   cx.rect(x, y, w, h);
   cx.clip();
 
+  cover = cloudCover(cover, state.weather, dt);
   // Sky
   drawBlendedWindowSky(x,y,w,h,horizon);
 
   // Stars + moon drawn BEFORE city PNG so they show through transparent roofline gaps
   const tp = timeProfile();
-  const starA = clamp(tp.night-.1,.0,1)*clamp(1-tp.day*2,0,1);
+  const nightSky = clamp(tp.night-.1,.0,1)*clamp(1-tp.day*2,0,1);
+  const starA = nightSky * (1 - cover) ** 2;
   if(starA>.01){
     cx.save(); cx.beginPath(); cx.rect(x,y,w,h); cx.clip();
     stars.forEach(s=>{
@@ -372,7 +382,7 @@ export function drawWindowView(dt) {
     });
     cx.restore();
   }
-  drawMoonArc(x, y, w, h, starA);
+  drawMoonArc(x, y, w, h, nightSky * (1 - cover));
 
   // v3.2: lightning backlights the sky, shooting stars, a far-off storm.
   // Drawn before the city so the towers stay in silhouette in front of it.
@@ -433,20 +443,6 @@ export function drawWindowView(dt) {
   // (v3.2: the old storm 'flash' here strobed twice a second for as long as a
   // storm lasted; lightning now comes only from the shared storm strikes.)
 
-  // Glass reflections
-  if (!cityDiag.noAtmosphere) {
-    cx.save(); cx.globalAlpha=0.07*_glassMult;
-    for(let i=0;i<7;i++){
-      const gx=x+38+i*50;
-      const gg=cx.createLinearGradient(gx,y,gx+12,y+h);
-      gg.addColorStop(0,'rgba(255,200,255,.6)');
-      gg.addColorStop(.5,'rgba(200,180,255,.3)');
-      gg.addColorStop(1,'transparent');
-      cx.fillStyle=gg; cx.fillRect(gx,y,2,h);
-    }
-    cx.restore();
-  }
-
   // Fog banks between building layers
   if (!cityDiag.noAtmosphere) { cx.save(); cx.globalAlpha=_atmMult; drawFogBanks(x,y,w,h,horizon); cx.restore(); }
 
@@ -469,7 +465,7 @@ export function drawWindowView(dt) {
   if (!cityDiag.noAtmosphere) drawGlass(cx,x,y,w,h,dt);
 
   // Glass pane — visible when closed, fades as window opens
-  if (!cityDiag.noAtmosphere) drawWindowGlass(x,y,w,h);
+  if (!cityDiag.noAtmosphere) drawWindowGlass(x,y,w,h,_glassMult);
 
   // Depth grade
   if (!cityDiag.noAtmosphere) drawCityDepthGrade(x,y,w,h,horizon,_depthMult);
@@ -519,7 +515,7 @@ function drawBlendedWindowSky(x,y,w,h,horizon){
     cx.fillStyle=ng; cx.fillRect(x,y,w,h);
     // Aurora-style horizon pulse
     const auroraPhase=state.t*.08;
-    const auroraA=(.04+.02*Math.sin(auroraPhase))*tp.night;
+    const auroraA=(.04+.02*Math.sin(auroraPhase))*tp.night*(1-cover);
     const aurora=cx.createLinearGradient(x,horizon-h*.12,x,horizon+h*.08);
     aurora.addColorStop(0,'transparent');
     aurora.addColorStop(0.3,`rgba(${100+50*Math.sin(auroraPhase)},${20+10*Math.cos(auroraPhase)},${200+55*Math.sin(auroraPhase*.7)},${auroraA})`);
@@ -527,6 +523,11 @@ function drawBlendedWindowSky(x,y,w,h,horizon){
     aurora.addColorStop(1,'transparent');
     cx.fillStyle=aurora; cx.fillRect(x,y,w,h);
     cx.globalCompositeOperation='source-over';
+  }
+  if (cover > 0.01) {
+    cx.globalAlpha = cover * 0.34;
+    cx.fillStyle = rgbaFromRGB(mixRGB3([94,110,123],[124,91,99],[27,23,42]),1);
+    cx.fillRect(x,y,w,h);
   }
   cx.restore();
 }
@@ -835,11 +836,14 @@ function drawSnow(x, y, w, h) {
   cx.restore();
 }
 
-function drawWindowGlass(x,y,w,h){
-  const glassClosed = 1 - state.winAnim;
-  if(glassClosed < 0.01) return;
-
-  cx.save(); cx.beginPath(); cx.rect(x,y,w,h); cx.clip();
+function drawWindowGlass(x,y,w,h,strength){
+  const slide = paneTravel(state.winAnim, w);
+  const glassClosed = 0.85 + strength * 0.15;
+  cx.save();
+  cx.beginPath();
+  cx.rect(x, y, w / 2 - slide, h);
+  cx.rect(x + w / 2 + slide, y, w / 2 - slide, h);
+  cx.clip();
 
   // Base glass tint — cool blue-grey transparency
   cx.globalAlpha = glassClosed * 0.13;
@@ -884,7 +888,7 @@ function drawRain(x, y, w, h) {
 
   const storm = state.weather.thunderstorm;
   const intensityMul = storm ? 1.35 : 1.0;
-  const windAngle = windX + Math.sin(state.t * 0.11) * 0.022;
+  const slope = rainSlope(windX, state.t);
 
   const nearGrads = new Map(); // v3.1: keyed by rounded drop length, reused via translate
   rainLayers.forEach((layer, li) => {
@@ -898,7 +902,7 @@ function drawRain(x, y, w, h) {
     layer.forEach(d => {
       const px = x + d.x * w;
       const py = y + d.y * h;
-      const ex = px + windAngle * d.len * 3;
+      const ex = px + slope * d.len;
       const ey = py + d.len;
       if (py > y + h + 10 || py < y - d.len) return;
 
@@ -917,7 +921,7 @@ function drawRain(x, y, w, h) {
         const lk = Math.round(d.len);
         let g = nearGrads.get(lk);
         if (!g) {
-          g = cx.createLinearGradient(0, 0, windAngle * lk * 3, lk);
+          g = cx.createLinearGradient(0, 0, slope * lk, lk);
           g.addColorStop(0,   `rgba(${colStr},0.10)`);
           g.addColorStop(0.2, `rgba(${colStr},0.85)`);
           g.addColorStop(0.6, `rgba(${colStr},0.55)`);
@@ -935,21 +939,6 @@ function drawRain(x, y, w, h) {
         cx.globalAlpha = 1;
       }
 
-      // Tiny splash at bottom of near-layer drops that hit the sill
-      if (li === 2 && py + d.len > y + h * 0.92 && py + d.len < y + h + 4) {
-        cx.globalAlpha = alpha * 0.4;
-        cx.strokeStyle = `rgba(${colStr},1)`;
-        cx.lineWidth = 0.6;
-        for (let s = 0; s < 3; s++) {
-          const ang = -Math.PI * 0.15 + s * Math.PI * 0.15;
-          cx.beginPath();
-          cx.moveTo(ex, ey);
-          cx.lineTo(ex + Math.cos(ang) * 4, ey + Math.sin(ang) * 3);
-          cx.stroke();
-        }
-        cx.globalAlpha = 1;
-        cx.lineWidth = lineW;
-      }
     });
   });
 

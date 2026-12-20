@@ -1,3 +1,4 @@
+import { paneTravel } from '../scene/weather-motion.js';
 // v3.1: optional scene effects, each switchable in Settings → Effects.
 // Window effects are called from window-view.js (inside the window clip);
 // room effects from render() in app.js, before the post passes.
@@ -323,11 +324,12 @@ export function drawSillSplashes(cx, x, y, w, h, dt) {
   const raining = state.weather.rain || state.weather.thunderstorm;
   const open = state.winAnim || 0;
   if (!fxSettings.weatherIndoors || !raining || open < 0.2) { splashes.length = 0; return; }
-  const rate = (state.weather.thunderstorm ? 40 : 22) * open;
+  const gap = paneTravel(open, w);
+  const rate = (state.weather.thunderstorm ? 40 : 22) * gap / (0.41 * w);
   let n = rate * dt;
   while (n > 0) {
     if (Math.random() < n) {
-      const sx = x + 10 + Math.random() * (w - 20), sy = y + h - 3;
+      const sx = x + w / 2 + rand(-gap, gap), sy = y + h - 3;
       for (let k = 0; k < 3; k++) splashes.push({ x: sx, y: sy, vx: rand(-28, 28), vy: rand(-55, -25), life: 0, max: rand(0.18, 0.32) });
     }
     n -= 1;
