@@ -11,7 +11,7 @@ import { drawMoonPathDebug, getMoonPos, moonFxSettings } from './moon-fx.js';
 import { RH, RW } from '../core/constants.js';
 import { drawGlass } from './glass.js';
 import { drawCityOccupancy, drawTrains, drawStreetTraffic, drawSkyEvents, drawCityEvents } from './city-life.js';
-import { drawSillSplashes, drawTowerBeacons, drawFlyingCars, drawSearchlights, drawVentSteam, drawWindowEndFx, getPhasedMoon } from './scene-fx.js';
+import { drawNearMist, drawSillSplashes, drawTowerBeacons, drawFlyingCars, drawSearchlights, drawVentSteam, drawWindowEndFx, getPhasedMoon } from './scene-fx.js';
 
 let canvas, layout, mixRGB3, rgbaFromRGB, state, timeProfile, visibleCtx;
 export function init(deps) {
@@ -396,6 +396,7 @@ export function drawWindowView(dt) {
   drawCityAsset(x,y,w,h);
   // v3.2: painted windows follow the city's hours (cached overlay), then the trains
   drawCityOccupancy(cx, images.cityNight, dt, nightF);
+  if (!cityDiag.noAtmosphere) drawNearMist(cx,x,y,w,h);
   drawTrains(cx, x, y, w, h, nightF);
   if (!cityDiag.noAtmosphere) { cx.save(); cx.globalAlpha=_atmMult; drawCityTimeAtmosphere(x,y,w,h,horizon); cx.restore(); }
   drawNeonLife(x,y,w,h);
