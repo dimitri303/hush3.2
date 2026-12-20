@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {broadcast,tune} from '../src/scene/media.js';
 
 test('VELA leads from CRT to a single billboard, with quiet gaps',()=>{
-  for(const [t,tv,sign] of [[0,-1,-1],[39,7,-1],[46,6,-1],[85,-1,-1],[115,-1,6],[200,-1,-1]]){
-    tune(t,true);
+  for(const [t,tv,sign] of [[0,-1,-1],[39,7,-1],[46,6,-1],[85,-1,-1],[115,-1,6],[170,-1,-1]]){
+    tune(t+360,true);
     assert.equal(broadcast.tv,tv);
     assert.equal(broadcast.sign,sign);
   }
@@ -28,7 +28,7 @@ test('premiere staggers signs, honours darkness, ends and respects motion settin
 });
 
 test('a single-photo commercial stays visible through its midpoint',()=>{
-  tune(402,true);
+  tune(42,true);
   assert.equal(broadcast.tv,1);
   assert.equal(broadcast.fade,1);
 });
@@ -36,5 +36,26 @@ test('switching off the airship also stops its linked takeover',()=>{
   tune(10,true);
   premiereAt({t:20,dur:190},{premiere:true,airship:false,rareEvents:true,campaigns:true,broadcasts:true},false);
   assert.equal(broadcast.premiere,null);
+  assert.equal(broadcast.tv,-1);
+});
+
+test('each opening block leads with local ads and keeps nine of twelve slots local',()=>{
+  for(let block=0;block<4;block++){
+    const ids=[];
+    for(let i=0;i<12;i++){
+      const t=180*i;
+      tune(t+40,true,block);
+      assert.ok(broadcast.tv>=0);
+      ids.push(broadcast.brand);
+      tune(t+110,true,block);
+      assert.equal(broadcast.tv,-1);
+      assert.equal(broadcast.sign,ids[i]);
+    }
+    assert.ok(ids[0]<6 && ids[1]<6);
+    assert.equal(ids.filter(id=>id<6).length,9);
+    assert.equal(new Set(ids).size,9);
+    assert.ok(ids.every((id,i)=>id!==ids[(i+1)%12]));
+  }
+  tune(40,false);
   assert.equal(broadcast.tv,-1);
 });

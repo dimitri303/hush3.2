@@ -320,6 +320,13 @@ export function drawRecordPlayer() {
 
 import { vesper, vesperColour } from './vesper.js';
 import { commercial } from './broadcast.js';
+import { channel, channelLight } from './channels.js';
+import { artwork, broadcast } from '../scene/media.js';
+function pictureLight(){
+  const base=channelLight(state.tvCh,broadcast.time);
+  const ad=artwork[broadcast.tv];
+  return ad ? base.map((v,i)=>Math.round(v+(ad.rgb[i]-v)*broadcast.fade)) : base;
+}
 export function drawTV() {
   const s = layout.screen;
 
@@ -331,7 +338,7 @@ export function drawTV() {
   rr(cx, s.x, s.y, s.w, s.h, 4);
   cx.clip();
   drawTvScreenContent(s.x, s.y, s.w, s.h);
-  if (state.tvOn && state.tvCh===0) commercial(cx,s.x,s.y,s.w,s.h);
+  if (state.tvOn && (state.tvCh===0 || state.tvCh===2)) commercial(cx,s.x,s.y,s.w,s.h);
   drawCrtSwitch(s.x, s.y, s.w, s.h);
   cx.restore();
 
@@ -339,7 +346,7 @@ export function drawTV() {
 
   // 3. Screen glow spill onto room
   if (state.tvOn) {
-    const col = state.tvCh === 3 ? vesperColour().join(',') : state.tvCh === 0 ? '100,140,255' : state.tvCh === 2 ? '255,170,100' : '160,100,255';
+    const col = state.tvCh === 3 ? vesperColour().join(',') : state.tvCh !== 1 ? pictureLight().join(',') : '160,100,255';
     const g = cx.createRadialGradient(s.x + s.w * 0.5, s.y + s.h * 0.5, 4, s.x + s.w * 0.5, s.y + s.h * 2, 100);
     g.addColorStop(0, `rgba(${col},.10)`);
     g.addColorStop(1, 'transparent');
@@ -382,13 +389,9 @@ function updateTvLight() {
   } else if (state.tvCh === 3) {
     [r,g,b] = vesperColour();
     lum = .43;
-  } else if (state.tvCh === 2) {
-    // night drive: sodium amber with passing lights
-    const pass = Math.max(0, Math.sin(t * 2.3)) ** 6 + 0.6 * Math.max(0, Math.sin(t * 1.37 + 1)) ** 8;
-    r = 255; g = 165 + 40 * pass; b = 90 + 80 * pass; lum = 0.35 + 0.5 * pass;
   } else {
-    const br = 0.5 + 0.5 * Math.sin(t * 0.4);
-    r = 90 + 20 * br; g = 120 + 30 * br; b = 255; lum = 0.3 + 0.15 * br;
+    [r,g,b]=pictureLight();
+    lum=(.3*r+.59*g+.11*b)/255;
   }
   // ease toward the target so cuts read as a flicker, not a strobe
   const k = Math.min(1, (state.dt || 0.033) * 10);
@@ -483,54 +486,9 @@ function drawTvScreenContent(x, y, w, h) {
   cx.fillRect(x, y, w, h);
   if (!state.tvOn) return;
 
-  const t = state.t;
-
   if (state.tvCh === 3) return vesper(cx,x,y,w,h);
-  if (state.tvCh === 0) {
-    // ── AMBIENT ─────────────────────────────────────────
-    // Deep blue-purple gradient that slowly breathes
-    const breathe = 0.5 + Math.sin(t * 0.4) * 0.5;
-    const g = cx.createLinearGradient(x, y, x, y + h);
-    g.addColorStop(0, `rgba(${20 + breathe * 8|0},${30 + breathe * 12|0},${80 + breathe * 30|0},1)`);
-    g.addColorStop(0.6, `rgba(${10 + breathe * 6|0},${15 + breathe * 8|0},${55 + breathe * 20|0},1)`);
-    g.addColorStop(1, `rgba(8,10,28,1)`);
-    cx.fillStyle = g;
-    cx.fillRect(x, y, w, h);
-
-    // Slow drifting orbs
-    const orbs = [
-      { px: 0.3, py: 0.4, r: 18, sp: 0.18, col: '90,140,255' },
-      { px: 0.65, py: 0.55, r: 13, sp: 0.27, col: '160,80,255' },
-      { px: 0.5, py: 0.3, r: 10, sp: 0.11, col: '80,200,220' },
-    ];
-    orbs.forEach(o => {
-      const ox = x + w * (o.px + Math.sin(t * o.sp) * 0.12);
-      const oy = y + h * (o.py + Math.cos(t * o.sp * 0.7) * 0.1);
-      const rg = cx.createRadialGradient(ox, oy, 0, ox, oy, o.r * (1 + breathe * 0.3));
-      rg.addColorStop(0, `rgba(${o.col},${0.35 + breathe * 0.15})`);
-      rg.addColorStop(1, 'transparent');
-      cx.fillStyle = rg;
-      cx.beginPath(); cx.arc(ox, oy, o.r * 2, 0, Math.PI * 2); cx.fill();
-    });
-
-    // Subtle horizontal scan lines
-    cx.save(); cx.globalAlpha = 0.06;
-    for (let i = 0; i < h; i += 2) { cx.fillStyle = '#fff'; cx.fillRect(x, y + i, w, 1); }
-    cx.restore();
-
-    // Slow waveform at bottom
-    cx.save(); cx.globalAlpha = 0.22;
-    cx.strokeStyle = `rgba(100,160,255,0.8)`;
-    cx.lineWidth = 1;
-    cx.beginPath();
-    for (let i = 0; i <= w; i += 2) {
-      const wy = y + h * 0.82 + Math.sin(i * 0.08 + t * 0.6) * 5 + Math.sin(i * 0.03 + t * 0.3) * 8;
-      i === 0 ? cx.moveTo(x + i, wy) : cx.lineTo(x + i, wy);
-    }
-    cx.stroke(); cx.restore();
-
-  } else if (state.tvCh === 2) {
-    drawNightDriveChannel(x, y, w, h, t);
+  if (state.tvCh === 0 || state.tvCh === 2) {
+    channel(cx,x,y,w,h,state.tvCh,broadcast.time,fxSettings.lowPower);
   } else {
     // ── ANIME — real video ───────────────────────────────
     if (animeVideo.readyState >= 2) {
@@ -549,98 +507,6 @@ function drawTvScreenContent(x, y, w, h) {
   cx.save(); cx.globalAlpha = 0.13;
   cx.fillStyle = '#000';
   for (let i = 0; i < h; i += 2) cx.fillRect(x, y + i, w, 1);
-  cx.restore();
-}
-
-// ── NIGHT DRIVE — generated TV channel (v3.1) ──────────
-// A slow drive along an empty motorway at night: sodium lights sliding past,
-// lane markings, a far skyline. Drawn procedurally, so it costs no download.
-function drawNightDriveChannel(x, y, w, h, t) {
-  const hz = y + h * 0.46;            // horizon
-  const vx = x + w * 0.5 + Math.sin(t * 0.13) * w * 0.04; // vanishing point sways gently
-  cx.save();
-  cx.beginPath(); cx.rect(x, y, w, h); cx.clip();
-
-  // Sky
-  const sky = cx.createLinearGradient(0, y, 0, hz);
-  sky.addColorStop(0, '#05060f');
-  sky.addColorStop(1, '#1c1430');
-  cx.fillStyle = sky; cx.fillRect(x, y, w, hz - y);
-
-  // Far skyline with a few lit windows
-  cx.fillStyle = '#0b0a16';
-  for (let i = 0; i < 14; i++) {
-    const bx = x + (i / 14) * w;
-    const bh = h * (0.05 + ((i * 37) % 11) / 11 * 0.12);
-    cx.fillRect(bx, hz - bh, w / 14 + 1, bh);
-  }
-  cx.fillStyle = 'rgba(255,200,120,0.55)';
-  for (let i = 0; i < 18; i++) {
-    const lx = x + ((i * 53) % 97) / 97 * w;
-    const ly = hz - h * (0.02 + ((i * 29) % 13) / 13 * 0.1);
-    if (Math.sin(t * 0.3 + i) > -0.6) cx.fillRect(lx, ly, 1, 1);
-  }
-
-  // Road
-  const road = cx.createLinearGradient(0, hz, 0, y + h);
-  road.addColorStop(0, '#120f1c');
-  road.addColorStop(1, '#07060c');
-  cx.fillStyle = road;
-  cx.beginPath();
-  cx.moveTo(vx - w * 0.02, hz); cx.lineTo(vx + w * 0.02, hz);
-  cx.lineTo(x + w * 1.1, y + h); cx.lineTo(x - w * 0.1, y + h);
-  cx.closePath(); cx.fill();
-  // Verges
-  cx.fillStyle = '#06050a';
-  cx.beginPath(); cx.moveTo(vx - w * 0.02, hz); cx.lineTo(x - w * 0.1, y + h); cx.lineTo(x, y + h); cx.lineTo(x, hz); cx.fill();
-  cx.beginPath(); cx.moveTo(vx + w * 0.02, hz); cx.lineTo(x + w * 1.1, y + h); cx.lineTo(x + w, y + h); cx.lineTo(x + w, hz); cx.fill();
-
-  // Perspective helper: depth d in 0..1 (0 = horizon, 1 = bottom of screen)
-  const py = (d) => hz + (y + h - hz) * d * d;
-  const speed = 0.35;
-
-  // Lane dashes
-  cx.fillStyle = 'rgba(230,225,210,0.55)';
-  for (let i = 0; i < 6; i++) {
-    const d = ((t * speed + i / 6) % 1);
-    const yy = py(d), len = Math.max(0.5, (py(Math.min(1, d + 0.05)) - yy));
-    const lw = 0.4 + d * 2.2;
-    cx.fillRect(vx + (x + w * 0.5 - vx) * d - lw / 2, yy, lw, len);
-  }
-
-  // Sodium street lights sliding past on both sides
-  for (let i = 0; i < 5; i++) {
-    const d = ((t * speed * 0.8 + i / 5) % 1);
-    const yy = py(d) - h * 0.32 * d;
-    for (const side of [-1, 1]) {
-      const sx = vx + side * w * 0.62 * d;
-      const r = 1 + d * 7;
-      const g = cx.createRadialGradient(sx, yy, 0, sx, yy, r * 3);
-      g.addColorStop(0, `rgba(255,190,110,${0.85 * d + 0.15})`);
-      g.addColorStop(1, 'rgba(255,150,60,0)');
-      cx.fillStyle = g;
-      cx.fillRect(sx - r * 3, yy - r * 3, r * 6, r * 6);
-    }
-  }
-
-  // Tail lights far ahead
-  const tl = 0.5 + Math.sin(t * 0.21) * 0.2;
-  cx.fillStyle = 'rgba(255,40,60,0.85)';
-  cx.fillRect(vx - 2.2 - tl, py(0.12), 1.2, 0.8);
-  cx.fillRect(vx + 1 + tl, py(0.12), 1.2, 0.8);
-
-  // Rain on the windscreen when it rains outside
-  if (state.weather.rain || state.weather.thunderstorm) {
-    cx.strokeStyle = 'rgba(200,210,255,0.18)';
-    cx.lineWidth = 0.6;
-    cx.beginPath();
-    for (let i = 0; i < 16; i++) {
-      const rx = x + ((i * 61 + Math.floor(t * 9) * 17) % 100) / 100 * w;
-      const ry = y + ((i * 37 + t * 140) % h);
-      cx.moveTo(rx, ry); cx.lineTo(rx - 1, ry + 4);
-    }
-    cx.stroke();
-  }
   cx.restore();
 }
 

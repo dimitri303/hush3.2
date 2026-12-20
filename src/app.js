@@ -654,6 +654,7 @@ for (const button of replayButtons) button.addEventListener('click', () => {
 
 // v3.2: advance the shared environment and rare events once per frame
 let _routineOn = null, _envAudioT = 0;
+const advertBlock = Math.floor(Date.now()/180000)%4;
 function updateEnvironment(dt) {
   const night = clamp(state.timeBlend.night + state.timeBlend.sunset * 0.5, 0, 1);
   env.windX = windX;
@@ -685,7 +686,7 @@ function updateEnvironment(dt) {
       distantPop(state.winAnim);
     }
   }
-  tune(env.time, fxSettings.broadcasts && fxSettings.campaigns);
+  tune(env.time, fxSettings.broadcasts && fxSettings.campaigns, advertBlock);
   premiereAt(replay.current || events.get("premiere"),fxSettings,env.reduced);
   // A train held at a signal: the next train in view stops short of the middle
   const hold = events.get('trainHold');
