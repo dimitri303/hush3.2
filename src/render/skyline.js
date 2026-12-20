@@ -49,3 +49,26 @@ export function skyTraffic(ctx,x,y,w,h,events,fx,env) {
   }
   ctx.restore();
 }
+
+// A single soft mask, built once. One layer behind the towers and a
+// lighter one in front soften the distant buildings on damp evenings.
+let veil;
+export function harbourMist(ctx,x,y,w,h,near,env,fx) {
+  if(!fx.harbourMist || env.reduced || env.wetness<.04) return;
+  if(!veil){
+    veil=document.createElement('canvas');
+    veil.width=192; veil.height=48;
+    const g=veil.getContext('2d');
+    g.scale(96,24);
+    const colour=g.createRadialGradient(1,1,0,1,1,1);
+    colour.addColorStop(0,'#a1afcd');
+    colour.addColorStop(1,'transparent');
+    g.fillStyle=colour;
+    g.fillRect(0,0,2,2);
+  }
+  ctx.save();
+  ctx.globalAlpha=env.wetness*(near?.065:.13);
+  const drift=Math.sin(env.time*(near?.013:.006)+(near?2:0));
+  ctx.drawImage(veil,x+w*(drift*.36-.12),y+h*(near?.35:.07),w*1.25,h*.42);
+  ctx.restore();
+}

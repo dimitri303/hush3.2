@@ -39,6 +39,7 @@ export const FX_LIST = [
   ['fireworks', 'FIREWORKS'],
   ['response', 'STREET BEACONS'],
   ['premiere', 'MIDNIGHT PREMIERE'],
+  ['harbourMist', 'HARBOUR MIST'],
   ['rareEvents', 'RARE EVENTS'],
   ['roomSounds', 'SILL DRIPS'],
   ['objectSounds', 'OBJECT SOUNDS'],
@@ -108,9 +109,14 @@ const beams = [
   { bx: 0.22, base: -0.25, swing: 0.38, rate: 0.050, ph: 0.0, len: 1.25 },
   { bx: 0.71, base: 0.18, swing: 0.32, rate: 0.037, ph: 2.1, len: 1.10 },
 ];
-import { skyTraffic } from './skyline.js';
+import { broadcast } from '../scene/media.js';
+import { skyTraffic, harbourMist } from './skyline.js';
 import { eventEnvelope as heroLevel } from '../scene/events.js';
+export function drawNearMist(cx,x,y,w,h){
+  harbourMist(cx,x,y,w,h,true,env,fxSettings);
+}
 export function drawSearchlights(cx, x, y, w, h) {
+  harbourMist(cx,x,y,w,h,false,env,fxSettings);
   skyTraffic(cx,x,y,w,h,events,fxSettings,env);
   const sweep=events.get('beams');
   if (!fxSettings.rareEvents || !fxSettings.searchlights || !sweep || env.reduced) return;
@@ -478,6 +484,18 @@ let _season = seasonColour(), _seasonCheck = 0;
 export function drawRoomFx(cx, RW, RH, dt) {
   const win = layout.win;
 
+  const premiere=broadcast.premiere;
+  const ship=premiere || events.get('airship');
+  if(ship && fxSettings.rareEvents && fxSettings.airship && fxSettings.neonSpill && !env.reduced){
+    const u=premiere ? (ship.t-45)/110 : ship.t/ship.dur;
+    const x=win.x+win.w*(1.11-1.22*u);
+    const a=Math.max(0,Math.sin(Math.PI*u))*env.night;
+    cx.save();
+    cx.globalCompositeOperation='screen';
+    pool(cx,x,666,244,22,premiere?'#d94765':'#ffc786',a*.16);
+    pool(cx,x,810,280,52,'#ffa969',a*.046);
+    cx.restore();
+  }
   const response=events.get('response');
   if(response && fxSettings.response && fxSettings.rareEvents && !env.reduced){
     const x=win.x+win.w*(.33+.34*response.t/response.dur);
