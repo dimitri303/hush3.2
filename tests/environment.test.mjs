@@ -89,7 +89,7 @@ test('trains run in the evening, stop running at 3am, and a held train stops the
   const tr = e.spawnTrain({ dir: 1, stopAt: 0.5 });
   tr.holdFor = 5;
   const states = new Set();
-  for (let i = 0; i < 1200 && e.trains.length; i++) { e.update(0.1, { hour: 3, night: 1, weather: {}, trains: false }); states.add(tr.state); }
+  for (let i = 0; i < 1200 && e.trains.length; i++) { e.update(0.1, { hour: 3, night: 1, weather: {}, trains: true }); states.add(tr.state); }
   assert.ok(states.has('hold') && states.has('pull'));
   assert.equal(e.trains.length, 0, 'the train leaves the view');
 });
@@ -97,4 +97,39 @@ test('trains run in the evening, stop running at 3am, and a held train stops the
 test('seeded randomness repeats', () => {
   const a = createRng(42), b = createRng(42);
   for (let i = 0; i < 10; i++) assert.equal(a(), b());
+});
+
+test('disabling trains retires a held train without changing road density', () => {
+  const ended = [];
+  const env = createEnvironment({ onTrain: (kind, tr) => { if (kind === 'end') ended.push(tr.id); } });
+  const tr = env.spawnTrain({ dir: 1 });
+  tr.state = 'hold';
+  for (let i = 0; i < 100; i++) env.update(0.05, { hour: 3, trains: false, night: 1 });
+  assert.deepEqual(ended, [tr.id]);
+  assert.equal(env.trains.length, 0);
+  assert.equal(env.routine.traffic, 0.1);
+  assert.ok(env.cars.length);
+  env.update(0.05, { hour: 18.5, trains: false, night: 0.5 });
+  assert.equal(env.routine.traffic, 1);
+  env.update(0.05, { hour: 18.5, cityRoutine: false, night: 0.5 });
+  const steady = env.routine.traffic;
+  env.update(0.05, { hour: 3, cityRoutine: false, night: 1 });
+  assert.equal(env.routine.traffic, steady);
+});
+
+test('each passing light tracks a real vehicle and expires', () => {
+  const env = createEnvironment({ seed: 4 });
+  let seen = 0;
+  for (let i = 0; i < 2400; i++) {
+    env.update(0.05, { hour: 18.5, night: 1, reduced: true });
+    assert.equal(env.reduced, true);
+    for (const p of env.passing) {
+      const car = env.cars.find(c => c.pass === p);
+      assert.equal(p.dir, car.dir);
+      assert.ok(p.p >= 0 && p.p < 1);
+      seen++;
+    }
+    assert.ok(env.cars.length <= 16);
+  }
+  assert.ok(seen > 0 && seen < 2000);
 });

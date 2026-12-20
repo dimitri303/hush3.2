@@ -25,6 +25,7 @@ export const FX_LIST = [
   ['tvLight', 'TV LIGHT ON ROOM'],
   ['sceneNotes', 'BUILDING NOTES'],
   // v3.2 immersion pass
+  ['campaigns', 'LOCAL ADVERTS'],
   ['cityRoutine', 'CITY ROUTINES'],
   ['trains', 'TRAINS'],
   ['passingLight', 'PASSING LIGHTS'],
@@ -32,7 +33,7 @@ export const FX_LIST = [
   ['glassReflect', 'ROOM IN GLASS'],
   ['condensation', 'CONDENSATION'],
   ['rareEvents', 'RARE EVENTS'],
-  ['roomSounds', 'ROOM SOUNDS'],
+  ['roomSounds', 'SILL DRIPS'],
   ['objectSounds', 'OBJECT SOUNDS'],
 ];
 
@@ -566,72 +567,69 @@ export function drawRoomFx(cx, RW, RH, dt) {
 // ── v3.2: passing light from traffic below, sweeping the ceiling ─────────
 // Headlights in the street throw light up through the window; it slides
 // across the ceiling near the window wall. Soft, slow, mostly warm.
-let _sweep = null;
-function sweepSprite() {
-  if (_sweep) return _sweep;
-  _sweep = mk(256, 64);
-  const g = _sweep.getContext('2d');
-  const rg = g.createRadialGradient(128, 40, 0, 128, 40, 128);
-  rg.addColorStop(0, 'rgba(255,255,255,1)');
-  rg.addColorStop(0.35, 'rgba(255,255,255,0.45)');
-  rg.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = rg;
-  g.save(); g.scale(1, 0.5); g.fillRect(0, 0, 256, 128); g.restore();
-  return _sweep;
+// Elliptical pools taper to zero at the bounds, including on the brass edges.
+function pool(cx, x, y, rx, ry, colour, amount, angle = 0) {
+  if (amount < 0.001) return;
+  cx.save();
+  cx.translate(x, y);
+  if (angle) cx.rotate(angle);
+  cx.scale(rx, ry);
+  cx.globalAlpha = Math.min(1, amount);
+  const g = cx.createRadialGradient(0, 0, 0, 0, 0, 1);
+  g.addColorStop(0, colour);
+  g.addColorStop(1, 'transparent');
+  cx.fillStyle = g;
+  cx.fillRect(-1, -1, 2, 2);
+  cx.restore();
 }
-const CEILING = [[120, 0], [1800, 0], [1640, 158], [300, 158]];
+
 function drawPassingLight(cx) {
-  if (!fxSettings.passingLight || !env || !env.passing.length) return;
+  if (!fxSettings.passingLight || !env || env.reduced || !env.passing.length) return;
   const tp = timeProfile();
   const dark = Math.max(0, tp.night + tp.sunset * 0.4 - tp.day * 0.5);
   if (dark < 0.05) return;
-  const img = sweepSprite();
   cx.save();
-  cx.beginPath();
-  CEILING.forEach(([x, y], i) => (i ? cx.lineTo(x, y) : cx.moveTo(x, y)));
-  cx.closePath(); cx.clip();
   cx.globalCompositeOperation = 'screen';
   for (const p of env.passing) {
     const k = p.dir > 0 ? p.p : 1 - p.p;
-    const env01 = Math.sin(Math.PI * p.p);
-    // the patch stretches as it moves away from the window's centre
-    const px = 380 + k * 1160, w = 300 + Math.abs(k - 0.5) * 380;
-    cx.globalAlpha = 0.2 * p.a * env01 * dark;
-    cx.drawImage(img, px - w / 2, 92 - 46 * Math.abs(k - 0.5), w, 80);
-    if (p.warm) { cx.globalCompositeOperation = 'soft-light'; cx.globalAlpha *= 0.6; cx.fillStyle = 'rgb(255,200,140)'; cx.fillRect(px - w / 2, 40, w, 120); cx.globalCompositeOperation = 'screen'; }
+    const light = p.a * Math.sin(Math.PI * p.p) * dark;
+    const colour = p.dir > 0 ? '#ffdaaa' : '#c2d8ef';
+    pool(cx, 380 + k * 1160, 112, 260, 46, colour, light * 0.22);
+    const amp = layout.rackDisplay;
+    pool(cx, amp.x - 98 + 189 * k, amp.y + 20, 38, 6, colour, light * 0.15);
+    const t = layout.table;
+    pool(cx, t.x + t.w * (0.25 + k * 0.45), t.y + t.h * 0.615, 118, 4, colour, light * 0.11);
   }
   cx.restore();
 }
 
-// ── v3.2: billboard colour spilling onto the sill and floor ──────────────
-// Each billboard's current colour and brightness (from its campaign) lights
-// the cabinet top and the floor near the window, so a cut on a screen is a
-// change of colour in the room. Restrained: the city gives the room its cool
-// colour, never a wash.
+// Smooth the reflected colour separately from the bright billboard animation.
+const reflected = billboardLight.map(() => ({ r: 0, g: 0, b: 0, level: 0 }));
 function drawNeonSpill(cx, RW, RH) {
   if (!fxSettings.neonSpill) return;
   const tp = timeProfile();
   const dark = Math.max(0, tp.night + tp.sunset * 0.5);
   if (dark < 0.05) return;
+  const blend = 1 - Math.exp(-state.dt * (env.reduced ? 0.45 : 1.6));
   cx.save();
   cx.globalCompositeOperation = 'screen';
-  for (const b of billboardLight) {
-    if (b.level < 0.02 || !b.x) continue;
-    const a = 0.07 * b.level * dark;
-    // cabinet top / sill, under the screen's line of sight
-    const sx = 427 + (b.x - 427) * 1.05, sy = 668;
-    const g = cx.createRadialGradient(sx, sy, 0, sx, sy, 330);
-    g.addColorStop(0, `rgba(${b.r},${b.g},${b.b},${a.toFixed(3)})`);
-    g.addColorStop(1, `rgba(${b.r},${b.g},${b.b},0)`);
-    cx.fillStyle = g;
-    cx.fillRect(sx - 330, 645, 660, 50);
-    // floor in front of the cabinet, further and fainter
-    const fx2 = 960 + (b.x - 960) * 1.4, fy = 860;
-    const g2 = cx.createRadialGradient(fx2, fy, 0, fx2, fy, 420);
-    g2.addColorStop(0, `rgba(${b.r},${b.g},${b.b},${(a * 0.45).toFixed(3)})`);
-    g2.addColorStop(1, `rgba(${b.r},${b.g},${b.b},0)`);
-    cx.fillStyle = g2;
-    cx.fillRect(fx2 - 420, 760, 840, 200);
+  for (let i = 0; i < billboardLight.length; i++) {
+    const b = billboardLight[i], c = reflected[i];
+    if (!b.x) continue;
+    for (const key of ['r', 'g', 'b', 'level']) c[key] += (b[key] - c[key]) * blend;
+    const a = c.level * dark;
+    if (a < 0.01) continue;
+    const colour = 'rgb(' + Math.round(c.r) + ',' + Math.round(c.g) + ',' + Math.round(c.b) + ')';
+    const offset = b.x - RW / 2;
+    pool(cx, b.x, 666, 305, 33, colour, a * 0.13);
+    pool(cx, RW / 2 + offset * 1.32, 804, 310, 74, colour, a * 0.043);
+    if (offset < 0) {
+      const chair = layout.chair;
+      pool(cx, chair.x + chair.w * 0.46, chair.y + 42, 58, 9, colour, a * 0.075, 0.38);
+    } else {
+      const screen = layout.screen;
+      pool(cx, screen.x + 46, screen.y - 13, 74, 6, colour, a * 0.10, -0.08);
+    }
   }
   cx.restore();
 }

@@ -1,3 +1,5 @@
+import { drawCampaign } from './campaigns.js';
+import { districtAt } from '../scene/districts.js';
 // ── CITY FX ───────────────────────────────────────────────────────────────────
 // Animated billboard overlays + procedural window lights for the city view.
 // Called from inside drawWindowView's existing clip region.
@@ -195,6 +197,10 @@ function _generateLights(density) {
       r = 100 + (Math.random() * 50 | 0); g = 195 + (Math.random() * 55 | 0); b = 255;
     }
 
+    // Tint only a share of the added windows. The painting supplies the rest.
+    const district = districtAt(x, y);
+    const tint = [[174,210,232],[255,190,115],[240,136,119],[143,206,189]][district];
+    if (roll < 0.48) [r,g,b] = tint;
     cityLights.push({
       zone: zone.name, seed: (i * 2654435761 + Math.round(x * 13 + y * 7)) | 0,
       x, y, lw, lh,
@@ -226,28 +232,8 @@ export function setLightSchedule(fn, getHour) { _schedule = fn; _getHour = getHo
 // Billboard light, read by the room's neon spill and the glass: per billboard
 // the current colour and how bright the screen is (0 when off).
 export const billboardLight = QUAD_DEFAULTS.map((q) => ({ name: q.name, r: 60, g: 150, b: 230, level: 0, x: 0, y: 0 }));
-let _bbEnv = null; // { routine, events, rng } from app.js
+let _bbEnv = null;
 export function setBillboardEnv(e) { _bbEnv = e; }
-// Each screen runs its own campaigns: 45s–4min each, a few slides per
-// campaign, occasional quiet periods in the small hours. Changes are never
-// synchronised because each screen draws its own durations.
-const _campaigns = QUAD_DEFAULTS.map(() => null);
-function _nextCampaign(qi, at, prev) {
-  const rnd = _bbEnv?.rng || Math.random;
-  const neon = _bbEnv?.routine?.neon ?? 1;
-  const dark = prev && !prev.off && rnd() < 0.22 * (1 - neon) * 1.6; // quiet late at night
-  return {
-    start: at, dur: dark ? 60 + rnd() * 240 : 45 + rnd() * 195,
-    col: Math.floor(rnd() * _BB_COLS.length), col2: Math.floor(rnd() * _BB_COLS.length),
-    slide: 14 + rnd() * 26, off: dark, phase: rnd() * 10,
-  };
-}
-function _campaignAt(qi, at) {
-  let c = _campaigns[qi];
-  if (!c || at < c.start) c = _campaigns[qi] = _nextCampaign(qi, at - (qi * 37 % 120), null);
-  while (at - c.start > c.dur) c = _campaigns[qi] = _nextCampaign(qi, c.start + c.dur, c);
-  return c;
-}
 
 // ── Init ──────────────────────────────────────────────────────────────────────
 
@@ -280,153 +266,20 @@ const _BB_COLS = [
   [196, 82, 165],    // pink
 ];
 
-// ── Draw: billboard animated screen content ───────────────────────────────────
-// Each billboard:
-//   1. Dark backing — suppresses the static city-night.png billboard art
-//   2. Scrolling colour gradient — simulates vivid screen content
-//   3. Headline strip — bold bright bar near top
-//   4. Body bands — text/info rows below
-//   5. Diagonal shine sweep
-//   6. Scanlines
-//   7. Glitch bars (triggered by glitch setting)
-
-// v3.1 'alive' mode: keeps the painted billboard art and animates light over it:
-// a breathing glow that spills onto the building, a slow colour drift, a rolling
-// scan band, and every few seconds a quick 'cut' (flash then dip) as if the
-// content changed, plus the odd brief flicker.
-function _drawBillboardAlive(ctx, q, bnd, qi, at, eff, s) {
-  // v3.2: campaigns instead of a fixed 6–11s cut cycle
-  const camp = _campaignAt(qi, at);
-  const ca = at - camp.start;
-  const offline = _bbEnv?.events?.get?.('billboardOff');
-  const isOffline = offline && (offline.seed % billboardQuads.length) === qi;
-  const bl = billboardLight[qi];
-  if (camp.off || isOffline) {
-    // Screen dark: hide most of the painted content, with a restart flicker
-    // as an offline screen comes back
-    let back = 0;
-    if (isOffline) { const left = offline.dur - offline.t; back = left < 2.5 && Math.sin(left * 31) > 0.2 ? 1 : 0; }
-    bl.level = back * 0.6 * eff;
-    if (!back) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(q.tl.x, q.tl.y); ctx.lineTo(q.tr.x, q.tr.y);
-      ctx.lineTo(q.br.x, q.br.y); ctx.lineTo(q.bl.x, q.bl.y);
-      ctx.closePath(); ctx.clip();
-      ctx.globalAlpha = 0.86;
-      ctx.fillStyle = '#07080d';
-      ctx.fillRect(bnd.x, bnd.y, bnd.w, bnd.h);
-      ctx.restore();
-      return;
-    }
-  }
-  const col  = _BB_COLS[camp.col];
-  const col2 = _BB_COLS[camp.col2];
-  const dMix = 0.15 + 0.15 * Math.sin(at * 0.11 + qi * 1.27 + camp.phase);
-  const cr = (col[0] + (col2[0] - col[0]) * dMix) | 0;
-  const cg = (col[1] + (col2[1] - col[1]) * dMix) | 0;
-  const cb = (col[2] + (col2[2] - col[2]) * dMix) | 0;
-  const cxq = bnd.x + bnd.w / 2, cyq = bnd.y + bnd.h / 2;
-  const breathe = 0.5 + 0.5 * Math.sin(at * 0.9 + qi * 2.3);
-
-  // Content cuts: a clear cut when the campaign changes, a softer dip
-  // between slides within it
-  const cyc = ca < 0.3 ? ca : (ca % camp.slide);
-  const isCampCut = ca < 0.3;
-  const flash = isCampCut && cyc < 0.09 ? 1 - cyc / 0.09 : 0;
-  const dip   = isCampCut ? (cyc >= 0.09 && cyc < 0.3 ? 1 - (cyc - 0.09) / 0.21 : 0)
-                          : (cyc < 0.16 ? 0.6 * (1 - cyc / 0.16) : 0);
-  // Rare nervous flicker
-  const flick = Math.sin(at * 7.3 + qi * 5.1) > 0.996 ? 1 : 0;
-  bl.r = cr; bl.g = cg; bl.b = cb; bl.x = cxq; bl.y = cyq;
-  bl.level = eff * (0.6 + 0.4 * breathe) * (1 - 0.7 * dip) * (1 - 0.6 * flick);
-
-  ctx.save();
-  // 1. Glow spilling onto the building around the screen (no clip)
-  ctx.globalCompositeOperation = 'lighter';
-  const haloR = Math.sqrt(bnd.w * bnd.h) * 1.25;
-  const halo = ctx.createRadialGradient(cxq, cyq, Math.min(bnd.w, bnd.h) * 0.3, cxq, cyq, haloR);
-  halo.addColorStop(0, `rgba(${cr},${cg},${cb},${(0.16 * eff * (0.6 + 0.4 * breathe) * (1 - 0.6 * dip)).toFixed(3)})`);
-  halo.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
-  ctx.fillStyle = halo;
-  ctx.fillRect(cxq - haloR, cyq - haloR, haloR * 2, haloR * 2);
-
-  // Clip to the screen itself
-  ctx.beginPath();
-  ctx.moveTo(q.tl.x, q.tl.y); ctx.lineTo(q.tr.x, q.tr.y);
-  ctx.lineTo(q.br.x, q.br.y); ctx.lineTo(q.bl.x, q.bl.y);
-  ctx.closePath();
-  ctx.clip();
-
-  // 2. Slow colour drift over the art (feels like changing content)
-  ctx.globalCompositeOperation = 'soft-light';
-  ctx.globalAlpha = 0.55 * eff * s.billboardColourDrift;
-  ctx.fillStyle = `rgb(${cr},${cg},${cb})`;
-  ctx.fillRect(bnd.x, bnd.y, bnd.w, bnd.h);
-
-  // 3. Breathing brightness
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = (0.06 + 0.10 * breathe) * eff;
-  ctx.fillRect(bnd.x, bnd.y, bnd.w, bnd.h);
-
-  // 4. Rolling scan band
-  const bandY = bnd.y - bnd.h * 0.3 + (((at * 0.32 + qi * 0.37) % 1) * bnd.h * 1.6);
-  const band = ctx.createLinearGradient(0, bandY - bnd.h * 0.15, 0, bandY + bnd.h * 0.15);
-  band.addColorStop(0, 'rgba(255,255,255,0)');
-  band.addColorStop(0.5, `rgba(255,255,255,${(0.16 * eff).toFixed(3)})`);
-  band.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = band;
-  ctx.fillRect(bnd.x, bandY - bnd.h * 0.15, bnd.w, bnd.h * 0.3);
-
-  // 5. Content cut: white flash, then a short dip
-  if (flash > 0) {
-    ctx.globalAlpha = 0.45 * flash * eff;
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(bnd.x, bnd.y, bnd.w, bnd.h);
-  }
-  if (dip > 0 || flick) {
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = Math.max(dip * 0.55, flick * 0.6) * eff;
-    ctx.fillStyle = '#05060c';
-    ctx.fillRect(bnd.x, bnd.y, bnd.w, bnd.h);
-  }
-
-  // 6. Fine scanlines
-  if (s.billboardScanlines > 0.01) {
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = s.billboardScanlines * 0.10 * eff;
-    ctx.fillStyle = '#000';
-    for (let sy = bnd.y; sy < bnd.y + bnd.h; sy += 2) ctx.fillRect(bnd.x, sy, bnd.w, 1);
-  }
-
-  // 7. Occasional glitch bar
-  if (s.billboardGlitch > 0.01) {
-    const gT = at * 3.6 + qi * 11.2;
-    if (Math.sin(gT) > 1 - s.billboardGlitch * 0.8) {
-      const gBarY = bnd.y + (Math.abs(Math.sin(gT * 1.7 + qi)) * bnd.h) | 0;
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = eff * 0.5;
-      ctx.fillStyle = `rgb(${255 - cr},${255 - cg},${255 - cb})`;
-      ctx.fillRect(bnd.x, gBarY, bnd.w, Math.max(1, bnd.h * 0.06));
-    }
-  }
-  ctx.restore();
-}
-
 export function drawAnimatedCityBillboards(ctx, t, nightFactor) {
+  for (const light of billboardLight) light.level = 0;
   if (!cityFxSettings.enabled) return;
   const s = cityFxSettings;
   if (s.billboardMode !== 'replace') {
     // Screens stay on in daylight, just without much glow
     const eff = s.billboardIntensity * (0.35 + 0.65 * nightFactor);
     if (eff < 0.02) return;
-    const at = t * s.billboardAnimSpeed;
+    if (!_bbEnv) return;
     for (let qi = 0; qi < billboardQuads.length; qi++) {
       const q = billboardQuads[qi];
       const bnd = quadBounds(q);
       if (bnd.w < 1 || bnd.h < 1) continue;
-      _drawBillboardAlive(ctx, q, bnd, qi, at, eff, s);
+      drawCampaign(ctx, q, bnd, qi, _bbEnv, s, eff, billboardLight[qi]);
     }
     return;
   }

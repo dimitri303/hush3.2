@@ -44,6 +44,7 @@ export const ENV_TUNING = {
     speed: 26,                    // logical px per second at cruise
     accel: 6,                     // px/s² when pulling away or braking
   },
+  traffic: { maxCars: 16 },
   passing: {
     perMinutePeak: 2.2,           // light sweeps across the ceiling per minute
   },
@@ -132,7 +133,7 @@ export function createEnvironment({ seed = 20261220, onThunder, onTrain } = {}) 
     trains: [],        // { x, dir, v, target, cars, state, hold, track }
     nextTrain: 20,
     passing: [],       // light sweeps from traffic below: { p, dur, dir, warm, a }
-    nextPass: 6,
+    nextPass: 6, cars: [], nextCar: 0, reduced: false,
     windowOpen: 0,
     time: 0,
     rng,
@@ -178,7 +179,8 @@ export function createEnvironment({ seed = 20261220, onThunder, onTrain } = {}) 
     env.time += dt;
     env.hour = inp.hour;
     env.night = inp.night;
-    env.routine = routineAt(inp.hour);
+    env.routine = routineAt(inp.cityRoutine === false ? 22 : inp.hour);
+    env.reduced = !!inp.reduced;
     env.windowOpen = inp.windowOpen || 0;
     const w = inp.weather || {};
     env.raining = !!(w.rain || w.thunderstorm);
@@ -213,6 +215,10 @@ export function createEnvironment({ seed = 20261220, onThunder, onTrain } = {}) 
     }
 
     // Trains: headway from the routine; closed through the small hours
+    if (inp.trains === false) {
+      for (const tr of env.trains) onTrain?.('end', tr);
+      env.trains.length = 0;
+    }
     const service = env.routine.trains;
     if (inp.trains !== false && service > T.trains.headwayMinRoutine) {
       env.nextTrain -= dt;
@@ -236,21 +242,31 @@ export function createEnvironment({ seed = 20261220, onThunder, onTrain } = {}) 
       if (tr.x < -0.2 || tr.x > 1.2) { env.trains.splice(i, 1); onTrain?.('end', tr); }
     }
 
-    // Passing light: headlights from the street below sweep up across the ceiling
-    if (inp.passing !== false) {
-      env.nextPass -= dt;
-      if (env.nextPass <= 0) {
-        const rate = T.passing.perMinutePeak * env.routine.traffic * (0.3 + 0.7 * env.night);
-        if (env.passing.length < 2 && rate > 0.05) {
-          env.passing.push({ p: 0, dur: rng.range(3.2, 6.5), dir: rng() < 0.5 ? 1 : -1, warm: rng() < 0.72, a: rng.range(0.55, 1) });
-        }
-        env.nextPass = (60 / Math.max(0.15, rate)) * rng.range(0.4, 1.6);
-      }
+    // One vehicle drives the road lights, tyre wash and ceiling reflection.
+    // Select occasional cars at the near bend, regardless of the railway switch.
+    const density = env.routine.traffic;
+    env.nextCar -= dt;
+    if (env.nextCar <= 0 && env.cars.length < T.traffic.maxCars) {
+      const dir = rng() < 0.5 ? 1 : -1;
+      env.cars.push({ x: dir > 0 ? -0.02 : 1.02, dir, v: rng.range(0.025, 0.06),
+        lane: dir > 0 ? 0 : 1, len: rng.range(5, 12) });
+      env.nextCar = rng.range(0.6, 3.2) / Math.max(0.08, density);
     }
-    for (let i = env.passing.length - 1; i >= 0; i--) {
-      const p = env.passing[i];
-      p.p += dt / p.dur;
-      if (p.p >= 1) env.passing.splice(i, 1);
+    env.nextPass -= dt;
+    env.passing.length = 0;
+    for (let i = env.cars.length - 1; i >= 0; i--) {
+      const car = env.cars[i];
+      car.x += car.v * car.dir * dt;
+      if (car.x < -0.05 || car.x > 1.05) { env.cars.splice(i, 1); continue; }
+      const progress = car.dir > 0 ? car.x : 1 - car.x;
+      if (!car.pass && env.nextPass <= 0 && progress >= 0.36 && progress < 0.4) {
+        car.pass = { dir: car.dir, start: progress, a: rng.range(0.55, 1), p: 0 };
+        env.nextPass = 60 * rng.range(0.65, 1.35) / (T.passing.perMinutePeak * density);
+      }
+      if (car.pass) {
+        car.pass.p = (progress - car.pass.start) / 0.24;
+        if (car.pass.p < 1) env.passing.push(car.pass);
+      }
     }
   };
 

@@ -1,3 +1,4 @@
+import { exposedTrain, carPitch } from '../scene/districts.js';
 // ── Hush OS Audio Engine ──────────────────────────────
 // Lazy-init: AudioContext only created on first audio interaction.
 //
@@ -31,7 +32,7 @@ let musicBus    = null;
 let weatherBus  = null;
 let cityBus     = null;
 let cyberBus    = null;
-let roomBus     = null; // v3.2: the apartment itself (room tone, hum, object sounds)
+let roomBus     = null; // v3.2: object sounds only
 let _rainWin    = null; // v3.2: rain level through the window, follows the pane
 
 let vinylFadeGain  = null;
@@ -220,8 +221,8 @@ export function syncAudioToState(state) {
   // ── Wind (snow / storm) ──
   _syncWind(state);
 
-  // ── City ambience (window open) ──
-  _syncCity(state);
+  // ── Distant traffic ──
+  _syncCity();
 
   // ── Light rain ──
   const wantRain   = !!(state.weather.rain || state.weather.thunderstorm);
@@ -443,134 +444,56 @@ function _syncWind(state) {
   }
 }
 
-// ── City ambience (v3.1): faint future-city soundscape, window open only ──────
-// All generated: a low detuned drone, a distant traffic wash, and occasional
-// far-off events (a craft passing overhead, a soft PA chime, a siren far away).
-let _city = null;          // { out, nodes... } once built
+// Traffic is the only continuous city layer. Stream the field recording through
+// the same window and City controls as the trains. No oscillator or random FX.
+let _city = null;
 let _cityWinLp = null, _cityWinGain = null;
-let _cityTimer = null;
-let _cityWant = false;
+const CITY_LEVEL = 0.22;
 
-const CITY_LEVEL = 0.22;   // overall level on cityBus (cityBus itself is 0.5)
-
-function _buildCity() {
-  const out = actx.createGain(); out.gain.value = 0;
-  // v3.2: the city is always there; the closed window takes the top off it
-  _cityWinLp = actx.createBiquadFilter(); _cityWinLp.type = 'lowpass'; _cityWinLp.frequency.value = 650; _cityWinLp.Q.value = 0.5;
-  _cityWinGain = actx.createGain(); _cityWinGain.gain.value = 0.4;
-  out.connect(_cityWinLp); _cityWinLp.connect(_cityWinGain); _cityWinGain.connect(cityBus);
-
-  // Gentle stereo "space": a short feedback delay for a sense of distance
-  const delay = actx.createDelay(1.0); delay.delayTime.value = 0.31;
-  const fb = actx.createGain(); fb.gain.value = 0.32;
-  const wet = actx.createGain(); wet.gain.value = 0.35;
-  const delayLp = actx.createBiquadFilter(); delayLp.type = 'lowpass'; delayLp.frequency.value = 1800;
-  delay.connect(delayLp); delayLp.connect(fb); fb.connect(delay); delayLp.connect(wet); wet.connect(out);
-  const send = actx.createGain(); send.gain.value = 1; send.connect(delay);
-
-  // 1. Drone: three detuned saws, heavily low-passed, slowly breathing
-  const droneLp = actx.createBiquadFilter(); droneLp.type = 'lowpass'; droneLp.frequency.value = 220; droneLp.Q.value = 2;
-  const droneG = actx.createGain(); droneG.gain.value = 0.10;
-  [55, 55.4, 82.6].forEach((f) => {
-    const o = actx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f;
-    o.connect(droneLp); o.start();
-  });
-  const dLfo = actx.createOscillator(); dLfo.frequency.value = 0.045;
-  const dLfoG = actx.createGain(); dLfoG.gain.value = 90;
-  dLfo.connect(dLfoG); dLfoG.connect(droneLp.frequency); dLfo.start();
-  droneLp.connect(droneG); droneG.connect(out); droneG.connect(send);
-
-  // 2. Distant traffic wash: low noise band, slowly swelling
-  const wash = actx.createBufferSource(); wash.buffer = _noise(); wash.loop = true; wash.playbackRate.value = 0.8;
-  const washBp = actx.createBiquadFilter(); washBp.type = 'bandpass'; washBp.frequency.value = 300; washBp.Q.value = 0.5;
-  const washG = actx.createGain(); washG.gain.value = 0.35;
-  const wLfo = actx.createOscillator(); wLfo.frequency.value = 0.03;
-  const wLfoG = actx.createGain(); wLfoG.gain.value = 0.12;
-  wLfo.connect(wLfoG); wLfoG.connect(washG.gain); wLfo.start();
-  wash.connect(washBp); washBp.connect(washG); washG.connect(out); wash.start();
-
-  return { out, send };
-}
-
-// One distant event, chosen at random
-function _cityEvent() {
-  if (!actx || !_city) return;
-  const now = actx.currentTime;
-  const roll = Math.random();
-  const pan = actx.createStereoPanner ? actx.createStereoPanner() : null;
-  const dest = actx.createGain(); dest.gain.value = 1;
-  if (pan) { dest.connect(pan); pan.connect(_city.out); pan.connect(_city.send); }
-  else { dest.connect(_city.out); dest.connect(_city.send); }
-
-  if (roll < 0.45) {
-    // Craft passing overhead: a noise band sweeping up then down, panned across
-    const dur = 5 + Math.random() * 4;
-    const src = actx.createBufferSource(); src.buffer = _noise(); src.loop = true;
-    const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 3;
-    bp.frequency.setValueAtTime(220, now);
-    bp.frequency.exponentialRampToValueAtTime(900, now + dur * 0.5);
-    bp.frequency.exponentialRampToValueAtTime(180, now + dur);
-    const g = actx.createGain();
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.exponentialRampToValueAtTime(0.5, now + dur * 0.5);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-    if (pan) { const dir = Math.random() < 0.5 ? -1 : 1; pan.pan.setValueAtTime(-0.8 * dir, now); pan.pan.linearRampToValueAtTime(0.8 * dir, now + dur); }
-    src.connect(bp); bp.connect(g); g.connect(dest);
-    src.start(now, Math.random() * 2); src.stop(now + dur + 0.1);
-  } else if (roll < 0) {
-    // v3.2: the PA chime is retired (too much like an interface sound);
-    // kept here, unreachable, in case it is wanted back. Soft PA chime: three sine tones, far away
-    const base = [392, 440, 523.25][Math.floor(Math.random() * 3)];
-    [0, 0.42, 0.84].forEach((t0, i) => {
-      const o = actx.createOscillator(); o.type = 'sine';
-      o.frequency.value = base * [1, 1.25, 1.5][i];
-      const g = actx.createGain();
-      g.gain.setValueAtTime(0.0001, now + t0);
-      g.gain.exponentialRampToValueAtTime(0.09, now + t0 + 0.03);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + t0 + 1.6);
-      o.connect(g); g.connect(dest);
-      o.start(now + t0); o.stop(now + t0 + 1.7);
-    });
-    if (pan) pan.pan.value = Math.random() * 1.2 - 0.6;
-  } else {
-    // A siren, very far off
-    const dur = 6;
-    const o = actx.createOscillator(); o.type = 'triangle';
-    const lfo = actx.createOscillator(); lfo.frequency.value = 0.35;
-    const lfoG = actx.createGain(); lfoG.gain.value = 120;
-    o.frequency.value = 700;
-    lfo.connect(lfoG); lfoG.connect(o.frequency);
-    const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
-    const g = actx.createGain();
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.exponentialRampToValueAtTime(0.035, now + 2);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-    o.connect(lp); lp.connect(g); g.connect(dest);
-    o.start(now); lfo.start(now); o.stop(now + dur); lfo.stop(now + dur);
-    if (pan) pan.pan.value = Math.random() * 1.6 - 0.8;
+function _syncCity() {
+  if (!actx) return;
+  if (!_city) {
+    const out = actx.createGain();
+    out.gain.value = 0;
+    _cityWinLp = actx.createBiquadFilter();
+    _cityWinLp.type = 'lowpass';
+    _cityWinLp.frequency.value = 650;
+    _cityWinLp.Q.value = 0.5;
+    _cityWinGain = actx.createGain();
+    _cityWinGain.gain.value = 0.4;
+    out.connect(_cityWinLp);
+    _cityWinLp.connect(_cityWinGain);
+    _cityWinGain.connect(cityBus);
+    const traffic = new Audio('assets/ambience/traffic.mp3');
+    traffic.loop = true;
+    const level = actx.createGain();
+    level.gain.value = 1;
+    const pan = actx.createStereoPanner?.();
+    // A wet road has a little more tyre hiss. Keep the window filter downstream.
+    const road = actx.createBiquadFilter();
+    road.type = 'highshelf';
+    road.frequency.value = 850;
+    road.gain.value = 0;
+    actx.createMediaElementSource(traffic).connect(road);
+    road.connect(level);
+    if (pan) { level.connect(pan); pan.connect(out); }
+    else level.connect(out);
+    _city = { out, traffic, level, pan, road };
+    out.gain.setTargetAtTime(CITY_LEVEL, actx.currentTime, 0.65);
+  }
+  if (_city.traffic.paused && !_city.traffic.error) {
+    _city.traffic.play().catch(e => console.warn('[hush audio] traffic play:', e));
   }
 }
 
-function _scheduleCityEvents() {
-  clearTimeout(_cityTimer);
-  if (!_cityWant) return;
-  _cityTimer = setTimeout(() => { if (_cityWant && !document.hidden) _cityEvent(); _scheduleCityEvents(); },
-    12000 + Math.random() * 26000);
-}
-
-function _syncCity(state) {
-  if (!actx) return;
-  const want = true; // v3.2: always on; the window filter does the rest
-  void state;
-  if (want === _cityWant && _city) return;
-  _cityWant = want;
-  if (want && !_city) _city = _buildCity();
-  if (!_city) return;
-  const now = actx.currentTime;
-  _city.out.gain.cancelScheduledValues(now);
-  _city.out.gain.setValueAtTime(_city.out.gain.value, now);
-  _city.out.gain.linearRampToValueAtTime(want ? CITY_LEVEL : 0, now + (want ? 2.5 : 1.2));
-  _scheduleCityEvents();
+function _traffic(env) {
+  _setTarget(_city.road.gain, -1.5 + env.wetness * 4 - (env.snowing ? 3 : 0), 3);
+  const pass = env.passing[0];
+  const near = pass ? Math.sin(Math.PI * pass.p) * pass.a : 0;
+  const balance = pass ? (2 * pass.p - 1) * pass.dir * near : 0;
+  const base = 0.65 + env.routine.traffic * 0.6;
+  _setTarget(_city.level.gain, envAudioDebug.layers.traffic ? base + 0.28 * near : 0, 0.35);
+  if (_city.pan) _setTarget(_city.pan.pan, 0.36 * balance, 0.25);
 }
 
 // ── Debug panel access ────────────────────────────────
@@ -601,26 +524,24 @@ export function getMusicAnalyser() {
 // ── v3.2: environment audio ───────────────────────────────────────────────
 // Fed about ten times a second from app.js with the shared environment, so the
 // sound follows what is on screen: the window pane's real position, the train
-// that is actually passing, the strike that was actually seen. Everything is
-// generated (no new files) and kept deliberately quiet; what would need real
-// recordings to sound right is listed in the pull request.
+// that is actually passing, the strike that was actually seen. The traffic recording and
+// weather stay independent of the music analyser.
 //
 // Bus use: city sounds (traffic bed, trains) → cityBus through the window
-// filter; rain drips → weatherBus through the window; room tone, hum and
+// filter; rain drips → weatherBus through the window;
 // object sounds → roomBus (its own volume slider). Nothing here touches
 // musicBus, so the speakers still move only with the music.
 
 const ENV_AUDIO = {
   rainFreq: [RAIN_FREQ_CLOSED, RAIN_FREQ_OPEN], rainGain: [RAIN_GAIN_CLOSED, RAIN_GAIN_OPEN],
   cityFreq: [650, 9000], cityGain: [0.4, 1.0],
-  roomTone: 0.05, hum: 0.0035,
-  trainLevel: 0.5, dripEvery: [0.7, 4.5], settleEvery: [120, 420],
+  trainLevel: 0.5, dripEvery: [0.7, 4.5],
 };
-export const envAudioDebug = { solo: null, layers: { roomTone: true, hum: true, trains: true, drips: true, settle: true, foley: true } };
+export const envAudioDebug = { solo: null, layers: { traffic: true, trains: true, drips: true, foley: true } };
 
-let _room = null;          // room tone + hum nodes
+let _room = null;          // switches and rain drips
 let _trainNodes = new Map(); // train id → { src, lp, g, pan, clackAt }
-let _nextDrip = 2, _nextSettle = 90, _envLastT = 0;
+let _nextDrip = 2, _envLastT = 0;
 let _prev = null;          // last state seen, for object sounds
 
 const _lerp = (a, b, t) => a + (b - a) * t;
@@ -634,31 +555,13 @@ function _setTarget(param, v, tc = 0.12) {
 }
 
 function _buildRoom() {
-  const out = actx.createGain(); out.gain.value = 0; out.connect(roomBus);
-  // Building resonance and far ventilation: very low brown noise, slowly breathing
-  const tone = actx.createBufferSource(); tone.buffer = _noise(); tone.loop = true; tone.playbackRate.value = 0.5;
-  const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 140; lp.Q.value = 0.4;
-  const toneG = actx.createGain(); toneG.gain.value = ENV_AUDIO.roomTone;
-  const lfo = actx.createOscillator(); lfo.frequency.value = 0.021;
-  const lfoG = actx.createGain(); lfoG.gain.value = ENV_AUDIO.roomTone * 0.35;
-  lfo.connect(lfoG); lfoG.connect(toneG.gain); lfo.start();
-  tone.connect(lp); lp.connect(toneG); toneG.connect(out); tone.start();
-  // Mains hum from the electronics (50 Hz and its harmonic), only when on
-  const humG = actx.createGain(); humG.gain.value = 0;
-  const humLp = actx.createBiquadFilter(); humLp.type = 'lowpass'; humLp.frequency.value = 260;
-  [[50, 1], [100, 0.5], [150, 0.18]].forEach(([f, a]) => {
-    const o = actx.createOscillator(); o.frequency.value = f;
-    const g = actx.createGain(); g.gain.value = a;
-    o.connect(g); g.connect(humLp); o.start();
-  });
-  humLp.connect(humG); humG.connect(out);
   // Sounds made in the room (switches, the window) go straight to the room bus
   const foley = actx.createGain(); foley.gain.value = 1; foley.connect(roomBus);
   // Outside sounds that arrive through the window (drips on the sill)
   const outLp = actx.createBiquadFilter(); outLp.type = 'lowpass'; outLp.frequency.value = 2000;
   const outG = actx.createGain(); outG.gain.value = 0.5;
   outLp.connect(outG); outG.connect(weatherBus);
-  return { out, toneG, humG, foley, outLp, outG };
+  return { foley, outLp, outG };
 }
 
 // A short burst of filtered noise: clicks, ticks, drips, relays
@@ -731,7 +634,7 @@ function _objectSounds(state) {
 // Trains: a low rumble and rail joints, placed where the train is on screen
 function _trains(env, open) {
   const want = new Set();
-  if (envAudioDebug.layers.trains) {
+  if (_fx.trains !== false && envAudioDebug.layers.trains && !document.hidden) {
     for (const tr of env.trains) {
       want.add(tr.id);
       let n = _trainNodes.get(tr.id);
@@ -747,28 +650,45 @@ function _trains(env, open) {
         _trainNodes.set(tr.id, n);
       }
       // loudest while in view, fading in and out beyond the edges
-      const mid = tr.x - tr.dir * 0.08;
+      const exposure = exposedTrain(tr);
+      const mid = tr.x - tr.dir * tr.cars * carPitch / (2 * 1071);
       const inView = Math.max(0, 1 - Math.max(0, Math.abs(mid - 0.5) - 0.5) / 0.35);
       const speed = tr.v / Math.max(1, tr.vMax);
-      const level = ENV_AUDIO.trainLevel * inView * (0.25 + 0.75 * speed);
+      const level = ENV_AUDIO.trainLevel * inView * (0.3 + 0.7 * exposure) * (0.25 + 0.75 * speed);
       _setTarget(n.g.gain, level, 0.4);
-      _setTarget(n.lp.frequency, 160 + 160 * speed + 200 * open, 0.4);
+      _setTarget(n.lp.frequency, 130 + 120 * speed + 100 * exposure + 150 * open, 0.4);
       if (n.pan) _setTarget(n.pan.pan, Math.max(-0.8, Math.min(0.8, (mid - 0.5) * 1.4)), 0.3);
       // rail joints: pairs of soft knocks, faster with speed
-      if (speed > 0.15 && inView > 0.05 && _envLastT >= n.clackAt) {
-        const gap = 0.9 / speed;
+      if (speed > 0.15 && exposure > 0.03 && _envLastT >= n.clackAt) {
+        const gap = carPitch / tr.v;
         const dest = n.pan || _city.out;
-        _burst(dest, { at: 0.02, freq: 700, q: 2, level: 0.05 * inView * speed, dur: 0.04 });
-        _burst(dest, { at: 0.16, freq: 600, q: 2, level: 0.04 * inView * speed, dur: 0.04 });
-        n.clackAt = _envLastT + gap * (0.8 + Math.random() * 0.4);
+        _burst(dest, { at: 0.02, freq: 700, q: 2, level: 0.045 * exposure * speed, dur: 0.04 });
+        _burst(dest, { at: 0.16, freq: 600, q: 2, level: 0.035 * exposure * speed, dur: 0.04 });
+        n.clackAt = _envLastT + gap;
       }
     }
   }
   for (const [id, n] of _trainNodes) {
     if (want.has(id)) continue;
-    n.g.gain.setTargetAtTime(0, actx.currentTime, 0.3);
-    try { n.src.stop(actx.currentTime + 1.5); } catch { /* already stopping */ }
-    _trainNodes.delete(id);
+    _stopTrain(id, n);
+  }
+}
+
+function _stopTrain(id, n) {
+  const t = actx.currentTime;
+  n.g.gain.cancelScheduledValues(t);
+  n.g.gain.setTargetAtTime(0, t, 0.045);
+  n.src.stop(t + 0.3);
+  _trainNodes.delete(id);
+}
+
+// The animation clock stops in a hidden tab. Let music, weather and distant
+// traffic play, but never leave a passing train looping or the traffic panned.
+export function releaseMovingAudio() {
+  for (const [id, n] of _trainNodes) _stopTrain(id, n);
+  if (_city) {
+    _setTarget(_city.level.gain, envAudioDebug.layers.traffic ? 0.9 : 0, 0.4);
+    if (_city.pan) _setTarget(_city.pan.pan, 0, 0.25);
   }
 }
 
@@ -777,7 +697,8 @@ export function setAudioFx(fx) { _fx = fx; }
 
 export function updateEnvironmentAudio(env, state) {
   if (!actx || actx.state !== 'running') return;
-  if (!_city) { _cityWant = true; _city = _buildCity(); _city.out.gain.setTargetAtTime(CITY_LEVEL, actx.currentTime, 1.2); _scheduleCityEvents(); }
+  if (!_city) _syncCity();
+  _traffic(env);
   if (!_room) _room = _buildRoom();
   const now = actx.currentTime;
   const dt = _envLastT ? Math.min(0.5, now - _envLastT) : 0.1;
@@ -795,16 +716,9 @@ export function updateEnvironmentAudio(env, state) {
   _setTarget(_room.outLp.frequency, _expLerp(1400, 9000, open), 0.1);
   _setTarget(_room.outG.gain, _lerp(0.35, 1, open), 0.1);
 
-  // The apartment: room tone always (quiet), hum while the electronics are on
-  const roomOn = _fx.roomSounds !== false;
   const L = envAudioDebug.layers;
-  _setTarget(_room.out.gain, roomOn ? 1 : 0, 0.8);
-  _setTarget(_room.toneG.gain, L.roomTone ? ENV_AUDIO.roomTone : 0, 0.8);
-  const humOn = L.hum && (state.musicOn || state.tvOn);
-  _setTarget(_room.humG.gain, humOn ? ENV_AUDIO.hum * (state.musicOn ? 1 : 0.6) : 0, 0.6);
-
   // Drips off the ledge outside while it rains and for a while after
-  if (L.drips && roomOn && (env.raining || env.wetness > 0.25)) {
+  if (L.drips && _fx.roomSounds !== false && (env.raining || env.wetness > 0.25)) {
     _nextDrip -= dt;
     if (_nextDrip <= 0) {
       const heavy = Math.random() < 0.15;
@@ -812,28 +726,6 @@ export function updateEnvironmentAudio(env, state) {
       _burst(_room.outLp, { freq: 2200 + Math.random() * 2400, q: 6, level: (heavy ? 0.09 : 0.045) * (env.raining ? 1 : env.wetness), dur: heavy ? 0.05 : 0.025, pan });
       const [a, b] = ENV_AUDIO.dripEvery;
       _nextDrip = (a + Math.random() * (b - a)) * (env.storm.on ? 0.6 : 1) / Math.max(0.3, env.raining ? 1 : env.wetness);
-    }
-  }
-  // Now and then the building settles, or water moves in a neighbour's pipes
-  if (L.settle && roomOn) {
-    _nextSettle -= dt;
-    if (_nextSettle <= 0) {
-      if (Math.random() < 0.6) {
-        _thump(_room.out, { freq: 52 + Math.random() * 20, level: 0.05, dur: 0.12 });
-        _burst(_room.out, { at: 0.01, freq: 900, q: 2, level: 0.012, dur: 0.03, pan: Math.random() - 0.5 });
-      } else {
-        const t0 = actx.currentTime;
-        const src = actx.createBufferSource(); src.buffer = _noise(); src.loop = true;
-        const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 380 + Math.random() * 200; bp.Q.value = 3;
-        const g = actx.createGain();
-        g.gain.setValueAtTime(0.0001, t0);
-        g.gain.exponentialRampToValueAtTime(0.025, t0 + 1.2);
-        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 3.6);
-        src.connect(bp); bp.connect(g); g.connect(_room.out);
-        src.start(t0, Math.random() * 3); src.stop(t0 + 3.7);
-      }
-      const [a, b] = ENV_AUDIO.settleEvery;
-      _nextSettle = a + Math.random() * (b - a);
     }
   }
   if (_city) _trains(env, open);

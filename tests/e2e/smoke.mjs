@@ -19,7 +19,7 @@ const STATIONS = [
 ];
 const AUDIO = readFileSync(new URL('../../public/assets/music/vinyl-loop-01.wav', import.meta.url));
 
-const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
 const stopServer = () => { try { server.kill(); } catch { /* already gone */ } };
 process.on('exit', stopServer);
 
@@ -44,6 +44,11 @@ async function openPage(contextOptions = {}, init) {
   await page.route('https://api.open-meteo.com/**', (r) => r.fulfill({ json: { current: { weather_code: 0 } } }));
   await page.addInitScript(init || (() => {}));
   await page.goto(BASE);
+  // Optional interaction-only run on software renderers. Leave normal runs intact.
+  if (process.env.PASSES === 'off') await page.evaluate(() => {
+    const h = window.__hush;
+    for (const k of ['bloom','contactShadows','atmosphere','lightWrap','materialResponse','reflections','colourGrade','lensTreatment','depthPolish']) h.gfx[k] = false;
+  });
   await page.waitForSelector('#init.hide', { state: 'attached', timeout: 60000 });
   return { page, context, errors };
 }
@@ -161,6 +166,49 @@ await check('Immersion: every rare event, strikes, trains, glass, debug panel an
   const st = await page.evaluate(() => ({ events: window.__hush.events.active.length, audio: !!window.__hush.audio()?.roomBus }));
   assert.ok(st.events >= 1, 'events active');
   assert.ok(st.audio, 'audio graph with the room bus is running');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+await check('Traffic plays without a room oscillator and the train loop stops on disable', async () => {
+  const { page, context, errors } = await openPage({}, () => {
+    const proto = AudioContext.prototype;
+    const osc = proto.createOscillator, media = proto.createMediaElementSource, source = proto.createBufferSource;
+    window.testAudio = { oscillators: 0, loops: [] };
+    proto.createOscillator = function () { window.testAudio.oscillators++; return osc.call(this); };
+    proto.createMediaElementSource = function (el) {
+      if (el.src.endsWith('/traffic.mp3')) window.testAudio.traffic = el;
+      return media.call(this, el);
+    };
+    proto.createBufferSource = function () {
+      const n = source.call(this);
+      const start = n.start.bind(n);
+      n.start = (...args) => {
+        if (n.loop) {
+          window.testAudio.loops.push(n);
+          n.addEventListener('ended', () => n.finished = true);
+        }
+        return start(...args);
+      };
+      return n;
+    };
+  });
+  await page.evaluate(() => {
+    const h = window.__hush;
+    h.state.weatherLive = false;
+    h.state.weather = { rain: false, snow: false, thunderstorm: false };
+    h.state.musicOn = false;
+    h.state.tvOn = true;
+    h.envDebug.hourOverride = 3;
+    h.updateUiState();
+  });
+  await page.$eval('#winToggle', el => el.click());
+  await page.waitForFunction(() => window.testAudio.traffic?.currentTime > 0.2, null, { timeout: 30000 });
+  assert.equal(await page.evaluate(() => window.testAudio.oscillators), 0);
+  await page.evaluate(() => window.__hush.env.spawnTrain({ dir: 1 }));
+  await page.waitForFunction(() => window.testAudio.loops.some(n => !n.finished));
+  await page.$eval('[data-fx="trains"]', el => el.click());
+  await page.waitForFunction(() => !window.__hush.env.trains.length && window.testAudio.loops.every(n => n.finished));
   assert.deepEqual(errors, []);
   await context.close();
 });

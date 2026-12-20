@@ -404,7 +404,7 @@ export function drawWindowView(dt) {
   cx.fillStyle='rgba(255,255,100,.06)'; cx.fillRect(x,roadY+5,w,1);
 
   // Traffic (v3.2: time-based, density follows the city routine)
-  drawStreetTraffic(cx, x, y, w, h, dt, nightF);
+  drawStreetTraffic(cx, x, y, w, h, nightF);
 
   // Ground
   const grd=cx.createLinearGradient(0,roadY+10,0,y+h);
