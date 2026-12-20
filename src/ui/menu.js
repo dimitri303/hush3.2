@@ -98,12 +98,6 @@ export function createMenu({ state, UI, updateUiState, showLabel, onAudioInterac
     updateUiState();
   }));
 
-  // Picking a channel from the menu also switches the TV on
-  menu.querySelectorAll('[data-tvch]').forEach((el) => el.addEventListener('click', () => {
-    state.tvOn = true;
-    updateUiState();
-  }));
-
   // Volume sliders (0–150%, saved by the audio engine)
   const sliders = [...menu.querySelectorAll('input[data-vol]')];
   const readout = (input) => { const em = input.parentElement.querySelector('em'); if (em) em.textContent = `${input.value}%`; };

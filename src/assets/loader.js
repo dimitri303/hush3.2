@@ -17,6 +17,7 @@ export const ASSETS = {
   guestbook: 'guestbook.webp',
   moon: 'moon.webp',
   airship: 'airship.webp',
+  cinema: 'cinema.webp',
   vale: 'vale.webp',
   campaigns: 'campaigns.webp',
   cityNight: 'city-night.webp',

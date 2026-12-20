@@ -64,8 +64,8 @@
   #clock .time{display:block;font-size:26px;letter-spacing:.08em;color:#b7ddff;font-weight:700}
   #clock .mode{display:block;color:#b7a6ff}
   #focusUi{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;gap:12px;align-items:flex-end;pointer-events:none}
-  .fcard{width:min(92vw,380px);padding:14px 14px 12px;background:rgba(7,10,16,.82);border:1px solid rgba(255,255,255,.08);backdrop-filter:blur(14px);opacity:0;transform:translateY(18px);transition:.25s ease;pointer-events:none}
-  .fcard.show{opacity:1;transform:translateY(0);pointer-events:auto}
+  .fcard{position:absolute;bottom:0;left:50%;margin-left:0;translate:-50% 0;visibility:hidden;box-sizing:border-box;width:min(92vw,380px);padding:14px 14px 12px;background:rgba(7,10,16,.82);border:1px solid rgba(255,255,255,.08);backdrop-filter:blur(14px);opacity:0;transform:translateY(18px);transition:opacity .25s ease,transform .25s ease;pointer-events:none}
+  .fcard.show{visibility:visible;opacity:1;transform:translateY(0);pointer-events:auto}
   .ftitle{font-size:12px;letter-spacing:.2em;color:#b2c4db;margin-bottom:10px}
   .frow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
   .chip,.btn,.mchip{padding:8px 10px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);color:var(--text);font-size:11px;letter-spacing:.14em;cursor:pointer;user-select:none}
@@ -234,7 +234,7 @@
   <div id="hud">
     <div id="label"></div>
     <div id="back">◀ BACK</div>
-    <button type="button" id="wm" title="Settings (M)" aria-haspopup="dialog" aria-controls="wmUi" aria-expanded="false">HUSH OS 3.3</button>
+    <button type="button" id="wm" title="Settings (M)" aria-haspopup="dialog" aria-controls="wmUi" aria-expanded="false">HUSH OS 3.3.1</button>
     <div id="wmUi" role="dialog" aria-label="Hush settings" inert>
       <div class="mhead"><span>SETTINGS</span><button type="button" class="mclose" id="menuClose" title="Close (Esc)" aria-label="Close settings">✕</button></div>
 
@@ -274,6 +274,10 @@
           <button type="button" class="mchip" data-tvch="0">AMBIENT</button>
           <button type="button" class="mchip" data-tvch="1">ANIME</button>
           <button type="button" class="mchip" data-tvch="2">NIGHT DRIVE</button>
+        </div>
+        <div class="frow">
+          <button type="button" class="mchip" data-tvch="3">VESPER TV</button>
+          <button type="button" class="mchip" data-replay>PLAY MIDNIGHT PREMIERE</button>
         </div>
       </div>
 
@@ -370,6 +374,10 @@
           <div class="chip on" data-tvch="0">AMBIENT</div>
           <div class="chip" data-tvch="1">ANIME</div>
           <div class="chip" data-tvch="2">NIGHT DRIVE</div>
+        </div>
+        <div class="frow">
+          <button class="chip" type="button" data-tvch="3">VESPER TV</button>
+          <button class="chip" type="button" data-replay>PLAY PREMIERE</button>
           <div class="btn amber" id="tvPow">POWER</div>
         </div>
       </div>

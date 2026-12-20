@@ -10,11 +10,13 @@ function dirigible(ctx,x,y,w,id) {
   ctx.scale(w/720,w/720);
   ctx.drawImage(images.airship,0,0,720,240);
   if(id>=0){
-    printAd(ctx,id,200,72,86,84);
+    printAd(ctx,id,200,72,86,84,false);
     ctx.font='bold 29px Georgia, serif';
     ctx.textAlign='center';
     ctx.fillStyle='#ffe3ae';
-    ctx.fillText(artwork[id].name,391,125,196);
+    ctx.fillText(artwork[id].film.title,391,119,196);
+    ctx.font='bold 14px sans-serif';
+    ctx.fillText('HARPER VALE   /   '+artwork[id].film.year,391,141,193);
   }
   ctx.restore();
 }
@@ -29,7 +31,7 @@ export function skyTraffic(ctx,x,y,w,h,events,fx,env) {
     ctx.save();
     ctx.globalAlpha=eventEnvelope(ship,5,6)*(env.raining ? .61 : .82);
     dirigible(ctx,x+w*(1-1.22*u),y+h*(.08+.06*u)+2*Math.sin(ship.t*.18),
-      w*.22,premiere ? 6 : fx.campaigns && fx.broadcasts ? [6,1,9][ship.seed%3] : -1);
+      w*.22,premiere ? 8 : fx.campaigns && fx.broadcasts ? [8,9][ship.seed%2] : -1);
     ctx.restore();
   }
   const a=events.get('fireworks');

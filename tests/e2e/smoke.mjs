@@ -233,9 +233,27 @@ await check('Harper Vale: saved display options and premiere opt-out', async () 
       document.querySelector('[data-fx="'+k+'"]').classList.contains('on'))];
   });
   assert.deepEqual(saved,[0,'night',true,true]);
-  await page.waitForFunction(()=>window.__hush.broadcast.tv===7);
+  await page.waitForFunction(()=>window.__hush.broadcast.tv===8);
   await page.$eval('[data-fx="premiere"]',el=>el.click());
   await page.waitForFunction(()=>!window.__hush.broadcast.premiere);
+  assert.deepEqual(errors,[]);
+  await context.close();
+});
+
+await check('Vesper: on-demand premiere leaves music and natural cooldown alone', async () => {
+  const { page, context, errors } = await openPage();
+  const result = await page.evaluate(() => {
+    const {state,events,replay} = window.__hush;
+    const button = document.querySelector('#wmUi [data-replay]');
+    const music = state.musicOn;
+    const cooldown = events.cooldownUntil.premiere;
+    button.click();
+    const started = !!replay.current;
+    button.click();
+    return [started,!replay.current,state.tvCh,state.tvOn,music===state.musicOn,
+      cooldown===events.cooldownUntil.premiere];
+  });
+  assert.deepEqual(result,[true,true,3,true,true,true]);
   assert.deepEqual(errors,[]);
   await context.close();
 });
