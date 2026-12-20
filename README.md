@@ -47,3 +47,11 @@ Every pull request runs the type check, the tests, the asset check and a build. 
 ## Traffic recording
 
 [Highway from Bridge, Center](https://commons.wikimedia.org/wiki/File:Highway_from_bridge_center.ogg) by stephan, PDSounds 203, public domain. The local 153-second MP3 uses a mono excerpt with distance filtering, dynamic compression and a five-second crossfade. The City slider controls traffic and trains. Room controls object sounds, and Sill Drips uses the weather volume.
+
+## Phase 3 neighbourhoods
+
+The city follows the apartment clock. West Exchange empties floor by floor. In Kasane Terraces an occasional arrival lights a hallway and then a second room. Lantern Row advertises Side B from 19:00 until closing at 02:00, with Yoru sharing the space. At 03:00 all four campaign screens are dark. East Yard starts recruiting at 04:30 as the loading bays wake up.
+
+The six posters share one WebP atlas. Settings → Effects → Local Adverts restores the painted signs when switched off. City Routines controls the opening hours and neighbourhood lights. With routines disabled, the signs use their 22:00 programme. To preview the schedules, enable debug mode with Ctrl+Shift+G, press E and change the hour. Allow four seconds for fades with reduced motion.
+
+Wet roads bring out the tyres on the existing traffic recording. Buildings soften the train as each carriage passes behind them. There is no continuous electrical tone.

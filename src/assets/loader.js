@@ -16,6 +16,7 @@ export const ASSETS = {
   speaker: 'speaker.webp',
   guestbook: 'guestbook.webp',
   moon: 'moon.webp',
+  campaigns: 'campaigns.webp',
   cityNight: 'city-night.webp',
   roomBackplate: 'room-backplate.webp',
   table: 'table.webp',

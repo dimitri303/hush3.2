@@ -25,6 +25,7 @@ export const FX_LIST = [
   ['tvLight', 'TV LIGHT ON ROOM'],
   ['sceneNotes', 'BUILDING NOTES'],
   // v3.2 immersion pass
+  ['campaigns', 'LOCAL ADVERTS'],
   ['cityRoutine', 'CITY ROUTINES'],
   ['trains', 'TRAINS'],
   ['passingLight', 'PASSING LIGHTS'],

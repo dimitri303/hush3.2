@@ -604,7 +604,13 @@ init_sceneFx({ layout, state, timeProfile, env, events });
 initGlass({ state, env, fx: fxSettings, timeProfile, layout });
 setAudioFx(fxSettings);
 initCityLife({ env, events, getCrop: () => (cityCrop.ok ? cityCrop : null), fx: fxSettings, state });
-setBillboardEnv({ get reduced() { return env.reduced; }, get routine() { return env.routine; }, events, rng: env.rng });
+setBillboardEnv({
+  get reduced() { return env.reduced; },
+  get time() { return env.time; },
+  get hour() { return fxSettings.cityRoutine ? env.hour : 22; },
+  get campaigns() { return fxSettings.campaigns; },
+  events,
+});
 
 // v3.2: advance the shared environment and rare events once per frame
 let _routineOn = null, _envAudioT = 0;

@@ -1,3 +1,4 @@
+import { exposedTrain, carPitch } from '../scene/districts.js';
 // ── Hush OS Audio Engine ──────────────────────────────
 // Lazy-init: AudioContext only created on first audio interaction.
 //
@@ -468,10 +469,16 @@ function _syncCity() {
     const level = actx.createGain();
     level.gain.value = 1;
     const pan = actx.createStereoPanner?.();
-    actx.createMediaElementSource(traffic).connect(level);
+    // A wet road has a little more tyre hiss. Keep the window filter downstream.
+    const road = actx.createBiquadFilter();
+    road.type = 'highshelf';
+    road.frequency.value = 850;
+    road.gain.value = 0;
+    actx.createMediaElementSource(traffic).connect(road);
+    road.connect(level);
     if (pan) { level.connect(pan); pan.connect(out); }
     else level.connect(out);
-    _city = { out, traffic, level, pan };
+    _city = { out, traffic, level, pan, road };
     out.gain.setTargetAtTime(CITY_LEVEL, actx.currentTime, 0.65);
   }
   if (_city.traffic.paused && !_city.traffic.error) {
@@ -480,6 +487,7 @@ function _syncCity() {
 }
 
 function _traffic(env) {
+  _setTarget(_city.road.gain, -1.5 + env.wetness * 4 - (env.snowing ? 3 : 0), 3);
   const pass = env.passing[0];
   const near = pass ? Math.sin(Math.PI * pass.p) * pass.a : 0;
   const balance = pass ? (2 * pass.p - 1) * pass.dir * near : 0;
@@ -642,20 +650,21 @@ function _trains(env, open) {
         _trainNodes.set(tr.id, n);
       }
       // loudest while in view, fading in and out beyond the edges
-      const mid = tr.x - tr.dir * 0.08;
+      const exposure = exposedTrain(tr);
+      const mid = tr.x - tr.dir * tr.cars * carPitch / (2 * 1071);
       const inView = Math.max(0, 1 - Math.max(0, Math.abs(mid - 0.5) - 0.5) / 0.35);
       const speed = tr.v / Math.max(1, tr.vMax);
-      const level = ENV_AUDIO.trainLevel * inView * (0.25 + 0.75 * speed);
+      const level = ENV_AUDIO.trainLevel * inView * (0.3 + 0.7 * exposure) * (0.25 + 0.75 * speed);
       _setTarget(n.g.gain, level, 0.4);
-      _setTarget(n.lp.frequency, 160 + 160 * speed + 200 * open, 0.4);
+      _setTarget(n.lp.frequency, 130 + 120 * speed + 100 * exposure + 150 * open, 0.4);
       if (n.pan) _setTarget(n.pan.pan, Math.max(-0.8, Math.min(0.8, (mid - 0.5) * 1.4)), 0.3);
       // rail joints: pairs of soft knocks, faster with speed
-      if (speed > 0.15 && inView > 0.05 && _envLastT >= n.clackAt) {
-        const gap = 0.9 / speed;
+      if (speed > 0.15 && exposure > 0.03 && _envLastT >= n.clackAt) {
+        const gap = carPitch / tr.v;
         const dest = n.pan || _city.out;
-        _burst(dest, { at: 0.02, freq: 700, q: 2, level: 0.05 * inView * speed, dur: 0.04 });
-        _burst(dest, { at: 0.16, freq: 600, q: 2, level: 0.04 * inView * speed, dur: 0.04 });
-        n.clackAt = _envLastT + gap * (0.8 + Math.random() * 0.4);
+        _burst(dest, { at: 0.02, freq: 700, q: 2, level: 0.045 * exposure * speed, dur: 0.04 });
+        _burst(dest, { at: 0.16, freq: 600, q: 2, level: 0.035 * exposure * speed, dur: 0.04 });
+        n.clackAt = _envLastT + gap;
       }
     }
   }

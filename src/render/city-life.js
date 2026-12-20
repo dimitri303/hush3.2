@@ -1,3 +1,4 @@
+import { BLACKOUT_ZONES, powerCutAt, districtLight, shiftStrength, railGaps, carPitch } from '../scene/districts.js';
 // v3.2 immersion pass: the city keeps its own hours.
 //
 // - Occupancy: the windows already lit in the painted skyline are found once
@@ -23,7 +24,7 @@ export const CITY_LIFE_TUNING = {
   offAlpha: 0.88,             // how fully a switched-off painted window goes dark
   offColour: [12, 13, 22],    // the facade behind a dark window
   trainY: [603, 609],         // the two tracks (logical px)
-  carLen: 24, carGap: 1.4, carH: 3.6,
+  carLen: 24, carH: 3.6,
   viaductAlpha: 0.55,
   roadY: 635,                 // existing avenue (window-view draws the road)
   ventPos: { x: 1336, y: 508 }, // a rooftop plant room on the right
@@ -130,40 +131,26 @@ export const occupancyStats = { dark: 0, total: 0, rebuilds: 0, lastMs: 0 };
 
 function eventCellOverride(c) {
   if (!events) return null;
-  const bo = events.get('blackout');
-  if (bo) {
-    const zone = blackoutZone(bo.seed);
-    if (c.sx >= zone.x && c.sx <= zone.x + zone.w && c.sy >= zone.y && c.sy <= zone.y + zone.h) {
-      // out quickly; back floor by floor from the bottom in the last 35%
-      const p = bo.t / bo.dur;
-      if (p < 0.65) return false;
-      const floor = 1 - (c.sy - zone.y) / zone.h; // 0 bottom .. 1 top
-      return (p - 0.65) / 0.35 > floor * 0.9 + hash01(c.seed, 5) * 0.1;
-    }
-  }
+  if (powerCutAt(events.get('blackout'), c.sx, c.sy, hash01(c.seed, 5))) return false;
   const nb = events.get('neighbour');
-  if (nb && c === neighbourCell(nb.seed)) return true;
+  if (!nb) return null;
+  if (nb !== arrival) {
+    arrival = nb;
+    const homes = painted.cells.filter(r => !r.billboard && !r.lit && r.sy > 465 && r.sy < 590
+      && r.sx > 780 && r.sx < 1035);
+    entry = homes[nb.seed % homes.length];
+    // A hall light, then a second window on the same floor. The hall goes
+    // back to its normal schedule after the occupant has settled in.
+    room = entry && homes.find(r => Math.abs(r.sy - entry.sy) < 2.5
+      && Math.abs(r.sx - entry.sx) > 4 && Math.abs(r.sx - entry.sx) < 16);
+    if (!entry) entry = painted.cells.find(r => !r.billboard && !r.lit && r.sy > 480 && r.sy < 590 && r.sx > 490 && r.sx < 1420);
+  }
+  if (c === entry && (!room || nb.t < 13)) return true;
+  if (c === room && nb.t >= 7) return true;
   return null;
 }
 
-const BLACKOUT_ZONES = [
-  { x: 545, y: 258, w: 113, h: 210 },  // left tall tower
-  { x: 866, y: 330, w: 80, h: 150 },   // centre spire
-  { x: 1214, y: 345, w: 110, h: 140 }, // right block
-  { x: 1378, y: 440, w: 70, h: 100 },  // far right
-];
-function blackoutZone(seed) { return BLACKOUT_ZONES[seed % BLACKOUT_ZONES.length]; }
-
-let _nbSeed = -1, _nbCell = null;
-function neighbourCell(seed) {
-  if (seed === _nbSeed) return _nbCell;
-  _nbSeed = seed;
-  // a dark home low in the view (the nearest buildings)
-  const low = painted.cells.filter((c) => c.kind === 'home' && !c.billboard && c.sy > 520 && !c.lit);
-  const pool = low.length ? low : painted.cells.filter((c) => c.sy > 480);
-  _nbCell = pool.length ? pool[seed % pool.length] : null;
-  return _nbCell;
-}
+let arrival, entry, room;
 
 function rebuildOverlay(cx, scale) {
   const t0 = performance.now();
@@ -185,7 +172,7 @@ function rebuildOverlay(cx, scale) {
   }
   // Event-forced lights (a neighbour switching on) are drawn lit
   for (const c of painted.cells) {
-    if (c.forced !== 1) continue;
+    if (c.forced !== 1 || c.billboard) continue;
     g.fillStyle = 'rgba(255,196,120,0.95)';
     g.fillRect(c.sx, c.sy, c.sw, c.sh);
   }
@@ -214,8 +201,9 @@ export function drawCityOccupancy(cx, img, dt, night) {
     const hour = env.hour;
     for (const c of painted.cells) {
       const o = eventCellOverride(c);
-      const lit = o ?? paintedLit(c.kind, c.seed, hour);
-      const forced = o === true && !paintedLit(c.kind, c.seed, hour) ? 1 : 0;
+      const normal = paintedLit(c.kind, c.seed, hour);
+      const lit = o ?? districtLight(c.sx, c.sy, hour, hash01(c.seed, 77)) ?? normal;
+      const forced = lit && !normal && !c.billboard ? 1 : 0;
       if (lit !== c.lit || forced !== c.forced) { c.lit = lit; c.forced = forced; _ovDirty = true; }
     }
   }
@@ -233,8 +221,9 @@ export function drawCityOccupancy(cx, img, dt, night) {
 
 // Schedule for city-fx's added window lights (one decision per light per check)
 export function addedLightOn(light, hour) {
+  if (powerCutAt(events?.get('blackout'), light.x, light.y, hash01(light.seed, 5))) return false;
   const kind = /Tower|Cluster|centre/i.test(light.zone || '') ? 'office' : 'home';
-  return windowLit(kind, light.seed, hour);
+  return districtLight(light.x, light.y, hour, hash01(light.seed, 77)) ?? windowLit(kind, light.seed, hour);
 }
 
 // ── Trains ─────────────────────────────────────────────────────────────────
@@ -248,8 +237,7 @@ export function drawTrains(cx, x, y, w, h, night) {
   // Edges of the near rooftops in the 1071-wide approved skyline crop.
   // Clip the deck, piers, headlight glow and carriages as one layer.
   cx.beginPath();
-  for (const [start, end] of [[0, 70], [95, 205], [254, 341], [406, 513],
-    [547, 637], [705, 770], [832, 881], [944, 1054]]) {
+  for (const [start, end] of railGaps) {
     cx.rect(x + start * w / 1071, y, (end - start) * w / 1071, h);
   }
   cx.clip();
@@ -259,7 +247,7 @@ export function drawTrains(cx, x, y, w, h, night) {
   for (let px = x + 18; px < x + w; px += 96) cx.fillRect(px, T.trainY[1] + T.carH + 1.6, 3, 14); // piers
   for (const tr of env.trains) {
     const ty = T.trainY[tr.track];
-    const len = tr.cars * (T.carLen + T.carGap);
+    const len = tr.cars * carPitch;
     const headX = x + tr.x * w;
     const tailX = headX - tr.dir * len;
     const x0 = Math.min(headX, tailX);
@@ -274,7 +262,7 @@ export function drawTrains(cx, x, y, w, h, night) {
     cx.fillRect(x0, ty + T.carH, len, 2.4);
     cx.fillStyle = `rgba(215,232,255,${(0.85 * vis).toFixed(3)})`;
     for (let k = 0; k < tr.cars; k++) {
-      const cxp = x0 + k * (T.carLen + T.carGap);
+      const cxp = x0 + k * carPitch;
       for (let wnd = 2; wnd < T.carLen - 2.5; wnd += 3.1) cx.fillRect(cxp + wnd, ty + 0.9, 2, 1.5);
     }
     // headlight and tail light
@@ -394,7 +382,7 @@ export function drawCityEvents(cx, dt, night, windX) {
   if (fx.ventSteam) {
     const vp = T.ventPos, img = puffSprite();
     const burst = fx.rareEvents ? eventEnvelope(events.get('ventBurst'), 1.5, 6) : 0;
-    const base = 0.18 + 0.25 * env.routine.industry;
+    const base = 0.18 + 0.25 * env.routine.industry + (fx.cityRoutine ? 0.24 * shiftStrength(env.hour) : 0);
     const wind = (windX || 0) * 900 + 7;
     cx.save();
     for (const p of plume) {
@@ -413,7 +401,7 @@ export function drawCityEvents(cx, dt, night, windX) {
   if (mt) {
     const spot = T.beaconSpots[mt.seed % T.beaconSpots.length];
     const env01 = eventEnvelope(mt, 1, 1);
-    const rot = Math.pow(Math.max(0, Math.sin(mt.t * Math.PI * 1.4)), 10);
+    const rot = env.reduced ? 0.3 : Math.pow(Math.max(0, Math.sin(mt.t * Math.PI * 1.4)), 10);
     const a = env01 * (0.25 + 0.75 * rot) * (0.5 + 0.5 * night);
     if (a > 0.01) {
       cx.save(); cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = a;
