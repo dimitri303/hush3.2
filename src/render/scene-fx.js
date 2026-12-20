@@ -24,6 +24,16 @@ export const FX_LIST = [
   ['weatherIndoors', 'WEATHER INDOORS'],
   ['tvLight', 'TV LIGHT ON ROOM'],
   ['sceneNotes', 'BUILDING NOTES'],
+  // v3.2 immersion pass
+  ['cityRoutine', 'CITY ROUTINES'],
+  ['trains', 'TRAINS'],
+  ['passingLight', 'PASSING LIGHTS'],
+  ['neonSpill', 'NEON ON ROOM'],
+  ['glassReflect', 'ROOM IN GLASS'],
+  ['condensation', 'CONDENSATION'],
+  ['rareEvents', 'RARE EVENTS'],
+  ['roomSounds', 'ROOM SOUNDS'],
+  ['objectSounds', 'OBJECT SOUNDS'],
 ];
 
 export const fxSettings = Object.fromEntries(FX_LIST.map(([k]) => [k, true]));
@@ -38,10 +48,11 @@ export function setFx(key, on) {
   try { localStorage.setItem(FX_KEY, JSON.stringify(fxSettings)); } catch {}
 }
 
-let state, layout, timeProfile;
+let state, layout, timeProfile, env, events;
 export function init(deps) {
-  ({ state, layout, timeProfile } = deps);
+  ({ state, layout, timeProfile, env, events } = deps);
 }
+import { billboardLight } from './city-fx.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, w | 0); c.height = Math.max(1, h | 0); return c; };
@@ -510,8 +521,12 @@ export function drawRoomFx(cx, RW, RH, dt) {
   // Snowflakes drift in through the open window and melt
   drawIndoorSnow(cx, RW, RH, dt);
 
-  // The TV's picture flickers on the room
-  if (fxSettings.tvLight && state.tvOn && state.tvLight) {
+  // v3.2: light from outside reaching into the room
+  drawPassingLight(cx);
+  drawNeonSpill(cx, RW, RH);
+
+  // The TV's picture flickers on the room (v3.2: fades out with the set)
+  if (fxSettings.tvLight && state.tvLight) {
     const L = state.tvLight;
     const tp = timeProfile();
     const a = L.a * (0.45 + 0.55 * tp.night);
@@ -530,20 +545,10 @@ export function drawRoomFx(cx, RW, RH, dt) {
     }
   }
 
-  // Lightning lights the whole room for a moment
-  if (fxSettings.lightningRoom && state.lightningFlash > 0.01) {
-    const f = state.lightningFlash;
-    const ox = win.x + win.w / 2, oy = win.y + win.h * 0.4;
-    cx.save();
-    cx.globalCompositeOperation = 'screen';
-    const g = cx.createRadialGradient(ox, oy, 60, ox, oy, RW * 0.85);
-    g.addColorStop(0, `rgba(200,220,255,${0.55 * f})`);
-    g.addColorStop(0.5, `rgba(170,195,255,${0.25 * f})`);
-    g.addColorStop(1, `rgba(150,170,240,${0.08 * f})`);
-    cx.fillStyle = g;
-    cx.fillRect(0, 0, RW, RH);
-    cx.restore();
-  }
+  // Lightning comes in through the window: v3.2 shapes it like the window
+  // (a pool of light thrown onto the floor and the ceiling lip, a glow at the
+  // opening), scaled by how near the strike is, instead of lighting everything
+  if (fxSettings.lightningRoom && state.lightningFlash > 0.01) drawLightningRoom(cx, RW, RH, win);
 
   // Seasonal tint (checked once a minute)
   if (fxSettings.seasonTint) {
@@ -555,4 +560,116 @@ export function drawRoomFx(cx, RW, RH, dt) {
     cx.fillRect(0, 0, RW, RH);
     cx.restore();
   }
+}
+
+
+// ── v3.2: passing light from traffic below, sweeping the ceiling ─────────
+// Headlights in the street throw light up through the window; it slides
+// across the ceiling near the window wall. Soft, slow, mostly warm.
+let _sweep = null;
+function sweepSprite() {
+  if (_sweep) return _sweep;
+  _sweep = mk(256, 64);
+  const g = _sweep.getContext('2d');
+  const rg = g.createRadialGradient(128, 40, 0, 128, 40, 128);
+  rg.addColorStop(0, 'rgba(255,255,255,1)');
+  rg.addColorStop(0.35, 'rgba(255,255,255,0.45)');
+  rg.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = rg;
+  g.save(); g.scale(1, 0.5); g.fillRect(0, 0, 256, 128); g.restore();
+  return _sweep;
+}
+const CEILING = [[120, 0], [1800, 0], [1640, 158], [300, 158]];
+function drawPassingLight(cx) {
+  if (!fxSettings.passingLight || !env || !env.passing.length) return;
+  const tp = timeProfile();
+  const dark = Math.max(0, tp.night + tp.sunset * 0.4 - tp.day * 0.5);
+  if (dark < 0.05) return;
+  const img = sweepSprite();
+  cx.save();
+  cx.beginPath();
+  CEILING.forEach(([x, y], i) => (i ? cx.lineTo(x, y) : cx.moveTo(x, y)));
+  cx.closePath(); cx.clip();
+  cx.globalCompositeOperation = 'screen';
+  for (const p of env.passing) {
+    const k = p.dir > 0 ? p.p : 1 - p.p;
+    const env01 = Math.sin(Math.PI * p.p);
+    // the patch stretches as it moves away from the window's centre
+    const px = 380 + k * 1160, w = 300 + Math.abs(k - 0.5) * 380;
+    cx.globalAlpha = 0.2 * p.a * env01 * dark;
+    cx.drawImage(img, px - w / 2, 92 - 46 * Math.abs(k - 0.5), w, 80);
+    if (p.warm) { cx.globalCompositeOperation = 'soft-light'; cx.globalAlpha *= 0.6; cx.fillStyle = 'rgb(255,200,140)'; cx.fillRect(px - w / 2, 40, w, 120); cx.globalCompositeOperation = 'screen'; }
+  }
+  cx.restore();
+}
+
+// ── v3.2: billboard colour spilling onto the sill and floor ──────────────
+// Each billboard's current colour and brightness (from its campaign) lights
+// the cabinet top and the floor near the window, so a cut on a screen is a
+// change of colour in the room. Restrained: the city gives the room its cool
+// colour, never a wash.
+function drawNeonSpill(cx, RW, RH) {
+  if (!fxSettings.neonSpill) return;
+  const tp = timeProfile();
+  const dark = Math.max(0, tp.night + tp.sunset * 0.5);
+  if (dark < 0.05) return;
+  cx.save();
+  cx.globalCompositeOperation = 'screen';
+  for (const b of billboardLight) {
+    if (b.level < 0.02 || !b.x) continue;
+    const a = 0.07 * b.level * dark;
+    // cabinet top / sill, under the screen's line of sight
+    const sx = 427 + (b.x - 427) * 1.05, sy = 668;
+    const g = cx.createRadialGradient(sx, sy, 0, sx, sy, 330);
+    g.addColorStop(0, `rgba(${b.r},${b.g},${b.b},${a.toFixed(3)})`);
+    g.addColorStop(1, `rgba(${b.r},${b.g},${b.b},0)`);
+    cx.fillStyle = g;
+    cx.fillRect(sx - 330, 645, 660, 50);
+    // floor in front of the cabinet, further and fainter
+    const fx2 = 960 + (b.x - 960) * 1.4, fy = 860;
+    const g2 = cx.createRadialGradient(fx2, fy, 0, fx2, fy, 420);
+    g2.addColorStop(0, `rgba(${b.r},${b.g},${b.b},${(a * 0.45).toFixed(3)})`);
+    g2.addColorStop(1, `rgba(${b.r},${b.g},${b.b},0)`);
+    cx.fillStyle = g2;
+    cx.fillRect(fx2 - 420, 760, 840, 200);
+  }
+  cx.restore();
+}
+
+// ── v3.2: lightning thrown into the room through the window ──────────────
+let _bolt = null;
+function lightningSprite() {
+  if (_bolt) return _bolt;
+  // the window's light on the floor: a trapezoid widening towards the viewer
+  _bolt = mk(480, 160);
+  const g = _bolt.getContext('2d');
+  g.filter = 'blur(10px)';
+  g.fillStyle = 'rgba(255,255,255,0.9)';
+  g.beginPath(); g.moveTo(140, 10); g.lineTo(340, 10); g.lineTo(460, 150); g.lineTo(20, 150); g.closePath(); g.fill();
+  return _bolt;
+}
+function drawLightningRoom(cx, RW, RH, win) {
+  const f = state.lightningFlash;
+  const near = state.lightningNear ?? 0.5;
+  const k = f * (0.3 + 0.7 * near);
+  const sx = env ? env.storm.x : 0.5;
+  cx.save();
+  cx.globalCompositeOperation = 'screen';
+  // glow at the opening
+  const ox = win.x + win.w * sx, oy = win.y + win.h * 0.5;
+  const g = cx.createRadialGradient(ox, oy, 40, ox, oy, win.w * 0.9);
+  g.addColorStop(0, `rgba(200,215,255,${(0.32 * k).toFixed(3)})`);
+  g.addColorStop(0.6, `rgba(170,190,250,${(0.08 * k).toFixed(3)})`);
+  g.addColorStop(1, 'rgba(150,170,240,0)');
+  cx.fillStyle = g;
+  cx.fillRect(0, 0, RW, RH);
+  // the window's shape thrown onto the floor beyond the cabinet, shifted
+  // away from the strike, and a strip along the ceiling lip
+  const img = lightningSprite();
+  cx.globalAlpha = 0.22 * k;
+  const shift = (0.5 - sx) * 260;
+  cx.drawImage(img, win.x - 120 + shift, 760, win.w + 240, 300);
+  cx.globalAlpha = 0.16 * k;
+  cx.drawImage(img, win.x + 60 - shift * 0.5, 0, win.w - 120, 150);
+  cx.restore();
 }

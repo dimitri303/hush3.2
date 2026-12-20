@@ -385,18 +385,23 @@ function _noise() {
 
 // A distant roll of thunder, arriving a moment after the flash.
 // intensity 0..1; muffled further when the window is closed.
-export function triggerThunder(intensity = 1, windowOpen = false) {
+// v3.2: called by the shared storm with the strike's distance: the delay is
+// the real sound travel time, and far strikes are quieter, longer and duller.
+export function triggerThunder(opts = {}) {
   if (!actx || actx.state !== 'running') return;
+  const near = opts.near ?? 0.5;
+  const windowOpen = !!opts.windowOpen;
+  const intensity = 0.45 + 0.55 * near;
   const now = actx.currentTime;
-  const delay = 0.4 + Math.random() * 1.8;          // light travels faster than sound
-  const dur = 2.5 + Math.random() * 2.5;
+  const delay = Math.min(30, opts.delay ?? (0.4 + Math.random() * 1.8));
+  const dur = 2.5 + (1 - near) * 3 + Math.random() * 2;
   const src = actx.createBufferSource();
   src.buffer = _noise();
   src.playbackRate.value = 0.55 + Math.random() * 0.25;
   const lp = actx.createBiquadFilter();
   lp.type = 'lowpass';
   lp.Q.value = 0.8;
-  const top = windowOpen ? 520 : 260;
+  const top = (windowOpen ? 520 : 260) * (0.55 + 0.6 * near);
   lp.frequency.setValueAtTime(top, now + delay);
   lp.frequency.exponentialRampToValueAtTime(90, now + delay + dur);
   const g = actx.createGain();
@@ -591,3 +596,7 @@ export function getMusicAnalyser() {
   }
   return _musicAnalyser;
 }
+
+// v3.2: environment audio, fed ~10 times a second from app.js (see below)
+export function updateEnvironmentAudio(env, state, events) { _envAudio(env, state, events); }
+let _envAudio = () => {};
