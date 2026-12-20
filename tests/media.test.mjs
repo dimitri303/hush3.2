@@ -11,3 +11,18 @@ test('VELA leads from CRT to a single billboard, with quiet gaps',()=>{
   tune(115,false);
   assert.equal(broadcast.sign,-1);
 });
+
+import {premiereAt,cityBooking} from '../src/scene/media.js';
+test('premiere staggers signs, honours darkness, ends and respects motion settings',()=>{
+  const fx={premiere:true,campaigns:true,broadcasts:true,rareEvents:true};
+  tune(20,true);
+  premiereAt({t:18,dur:200},fx,false);
+  assert.equal(broadcast.tv,7);
+  assert.equal(cityBooking(0,1),1);
+  assert.equal(cityBooking(1,5),6);
+  assert.equal(cityBooking(1,-2),-2);
+  tune(20,true);
+  premiereAt({t:18,dur:200},fx,true);
+  assert.equal(cityBooking(1,5),5);
+  assert.equal(broadcast.tv,-1);
+});

@@ -38,6 +38,7 @@ export const FX_LIST = [
   ['airship', 'AIRSHIP'],
   ['fireworks', 'FIREWORKS'],
   ['response', 'STREET BEACONS'],
+  ['premiere', 'MIDNIGHT PREMIERE'],
   ['rareEvents', 'RARE EVENTS'],
   ['roomSounds', 'SILL DRIPS'],
   ['objectSounds', 'OBJECT SOUNDS'],

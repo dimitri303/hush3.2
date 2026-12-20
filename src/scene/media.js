@@ -23,3 +23,23 @@ export function tune(t, enabled) {
   broadcast.screen = [1,0,3,2][slot%4];
   broadcast.sign = enabled && age>=start && age<start+70 ? id : -1;
 }
+
+// Offsets are relative to the event, never to the user's wall clock.
+export function premiereAt(a,fx,reduced) {
+  broadcast.premiere=null;
+  if(!a || reduced || !fx.premiere || !fx.campaigns || !fx.broadcasts || !fx.rareEvents) return;
+  broadcast.premiere=a;
+  broadcast.brand=6;
+  broadcast.sign=-1;
+  broadcast.tv=a.t>=14 && a.t<30 ? (a.t<21 ? 7 : 6) : -1;
+  broadcast.fade=Math.max(0,Math.min(1,a.t-14,30-a.t,Math.abs(a.t-21)));
+}
+export function cityBooking(i,normal) {
+  if(normal===-2) return normal;
+  const a=broadcast.premiere;
+  if(a){
+    const start=[37,5,68,96][i];
+    return a.t>=start && a.t<a.dur-start*.45 ? [7,6,9,7][i] : normal;
+  }
+  return broadcast.screen===i && broadcast.sign>=0 ? broadcast.sign : normal;
+}

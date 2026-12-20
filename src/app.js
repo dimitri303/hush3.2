@@ -414,7 +414,7 @@ const env = createEnvironment({
   onThunder: ({ delay, near }) => triggerThunder({ delay, near, windowOpen: state.winAnim > 0.5 }),
 });
 import { distantPop } from './audio/engine.js';
-import { tune, broadcast } from './scene/media.js';
+import { tune, premiereAt, broadcast } from './scene/media.js';
 let cityStorage;
 try { cityStorage=localStorage; } catch {}
 const events = createEventScheduler({ rng: env.rng, storage:cityStorage });
@@ -646,6 +646,7 @@ function updateEnvironment(dt) {
     }
   }
   tune(env.time, fxSettings.broadcasts && fxSettings.campaigns);
+  premiereAt(events.get("premiere"),fxSettings,env.reduced);
   // A train held at a signal: the next train in view stops short of the middle
   const hold = events.get('trainHold');
   if (hold && !hold.used) {
