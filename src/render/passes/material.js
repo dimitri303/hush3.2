@@ -1,3 +1,4 @@
+import { clipTube } from '../crt.js';
 export function createMaterialPass(deps) {
   const {
     gfx,
@@ -110,7 +111,10 @@ export function createMaterialPass(deps) {
     if (!gfx.materials.tv) return;
     const r = layout.tv; const s = layout.screen; const str = gfx.materialStrength;
     mx.save(); mx.globalCompositeOperation = 'screen';
+    mx.save();
+    clipTube(mx, s);
     drawGlassReflection(mx, s.x, s.y, s.w, s.h, 0.16 * gfx.glassSheenStrength * str);
+    mx.restore();
     drawMaterialSheen(mx, r.x + r.w * 0.18, r.y + r.h * 0.14, r.w * 0.58, r.h * 0.08, -0.05, 'rgba(170,190,255,__A__)', 0.11 * gfx.glassSheenStrength * str, 8);
     drawSpecDot(mx, r.x + r.w * 0.75, r.y + r.h * 0.23, 22, 'rgba(210,220,255,__A__)', 0.14 * gfx.glassSheenStrength * str, 4);
     mx.restore();

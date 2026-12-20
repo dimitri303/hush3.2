@@ -14,7 +14,7 @@ export function createLayout(RW, RH) {
     books: {"x":1399,"y":793,"w":256,"h":222},
     cube: { x: 1250, y: 819, w: 140, h: 164 },
     cubeGlow: { x: 1320, y: 875 },
-    screen: { x: 1337, y: 555, w: 104, h: 104 },
+    screen: { x: 1335.33, y: 555.46, w: 110, h: 107.49 },
     rackDisplay: { x: 873, y: 690, w: 96, h: 13 },
     //rackKnobs: { x: 913, y: 705 },
     recordSleeve: { x: 523, y: 689, w: 79, h: 74 },

@@ -327,27 +327,37 @@ function pictureLight(){
   const ad=artwork[broadcast.tv];
   return ad ? base.map((v,i)=>Math.round(v+(ad.rgb[i]-v)*broadcast.fade)) : base;
 }
+import { drawTubeFinish, projectTube } from './crt.js';
+const tube = { x: 0, y: 0, w: 104, h: 104 };
+let tubeContext;
 export function drawTV() {
   const s = layout.screen;
 
   // 1. TV cabinet PNG first — screen content will paint over it
   drawImageFit('tv', layout.tv.x, layout.tv.y, layout.tv.w, layout.tv.h, { shadow: { blur: 15, y: 9, color: 'rgba(0,0,0,.35)' } });
 
-  // 2. Screen content on top, clipped to screen rect
-  cx.save();
-  rr(cx, s.x, s.y, s.w, s.h, 4);
-  cx.clip();
-  drawTvScreenContent(s.x, s.y, s.w, s.h);
-  if (state.tvOn && (state.tvCh===0 || state.tvCh===2)) commercial(cx,s.x,s.y,s.w,s.h);
-  drawCrtSwitch(s.x, s.y, s.w, s.h);
-  cx.restore();
+  // Composite once at a fixed resolution, including overlays and static.
+  if (!tubeContext) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 216;
+    tubeContext = canvas.getContext('2d', { alpha: false });
+    tubeContext.scale(canvas.width / tube.w, canvas.height / tube.h);
+  }
+  const c = tubeContext;
+  c.save();
+  drawTvScreenContent(c, 0, 0, tube.w, tube.h);
+  if (state.tvOn && (state.tvCh===0 || state.tvCh===2)) commercial(c,0,0,tube.w,tube.h);
+  drawCrtSwitch(c, 0, 0, tube.w, tube.h);
+  c.restore();
+  drawTubeFinish(c, tube, state.t || 0);
+  projectTube(cx, s, c.canvas);
 
   updateTvLight();
 
   // 3. Screen glow spill onto room
   if (state.tvOn) {
     const col = state.tvCh === 3 ? vesperColour().join(',') : state.tvCh !== 1 ? pictureLight().join(',') : '160,100,255';
-    const g = cx.createRadialGradient(s.x + s.w * 0.5, s.y + s.h * 0.5, 4, s.x + s.w * 0.5, s.y + s.h * 2, 100);
+    const g = cx.createRadialGradient(s.x + s.w * 0.5, s.y + s.h * 0.5, 4, s.x + s.w * 0.5, s.y + s.h * 1.3, 100);
     g.addColorStop(0, `rgba(${col},.10)`);
     g.addColorStop(1, 'transparent');
     cx.fillStyle = g;
@@ -419,7 +429,7 @@ function crtNoiseFrames() {
   });
   return _noise;
 }
-function drawCrtSwitch(x, y, w, h) {
+function drawCrtSwitch(cx, x, y, w, h) {
   if (_tvPrevOn === null) { _tvPrevOn = state.tvOn; _tvPrevCh = state.tvCh; }
   if (state.tvOn !== _tvPrevOn) { _tvEvent = state.tvOn ? 'on' : 'off'; _tvEventT = state.t; }
   else if (state.tvOn && state.tvCh !== _tvPrevCh) { _tvEvent = 'ch'; _tvEventT = state.t; }
@@ -439,10 +449,10 @@ function drawCrtSwitch(x, y, w, h) {
     cx.fillStyle = `rgba(220,235,255,${0.85 * (1 - e)})`;
     cx.fillRect(x, my - half, w, half * 2);
     cx.globalCompositeOperation = 'source-over';
-    if (k > 0.2) drawStatic(x, y, w, h, 0.35 * (1 - (k - 0.2) / 0.25));
+    if (k > 0.2) drawStatic(cx, x, y, w, h, 0.35 * (1 - (k - 0.2) / 0.25));
   } else if (_tvEvent === 'ch') {
     if (k > 0.32) { _tvEvent = null; return; }
-    drawStatic(x, y, w, h, 0.75 * (1 - k / 0.32));
+    drawStatic(cx, x, y, w, h, 0.75 * (1 - k / 0.32));
     // a rolling band, like the vertical hold catching
     const by = y + ((k * 3.2) % 1) * h;
     cx.fillStyle = 'rgba(255,255,255,0.08)';
@@ -471,7 +481,7 @@ function drawCrtSwitch(x, y, w, h) {
     cx.globalCompositeOperation = 'source-over';
   }
 }
-function drawStatic(x, y, w, h, a) {
+function drawStatic(cx, x, y, w, h, a) {
   if (a <= 0) return;
   const f = crtNoiseFrames()[(state.t * 30 | 0) % 4];
   cx.save();
@@ -481,7 +491,7 @@ function drawStatic(x, y, w, h, a) {
   cx.restore();
 }
 
-function drawTvScreenContent(x, y, w, h) {
+function drawTvScreenContent(cx, x, y, w, h) {
   cx.fillStyle = '#020306';
   cx.fillRect(x, y, w, h);
   if (!state.tvOn) return;

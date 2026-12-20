@@ -52,10 +52,7 @@ const _dustMotes = Array.from({ length: 22 }, (_, i) => ({
 // Created lazily on first draw call (cx === rcx at that point) and reused every frame.
 let _gradVignette     = null; // drawHifiRack — display panel tint
 // drawTvCrtIntegrationPass
-let _gradCrtGlass     = null;
-let _gradCrtEdge      = null;
 let _gradTvSpillGlow  = null;
-let _crtScanPattern   = null;
 // drawWindowGlassRichnessPass
 let _gradWinRichLamp  = null;
 let _gradWinRichTv    = null;
@@ -71,69 +68,6 @@ let _gradTableSheen   = null;
 // focus behaviour, UI state, media, weather logic, or asset loading.
 export function drawTvCrtIntegrationPass() {
   if (!layout.screen) return;
-
-  const r = layout.screen;
-  const t = state.t || 0;
-
-  cx.save();
-  cx.beginPath();
-  rr(cx, r.x, r.y, r.w, r.h, 8);
-  cx.clip();
-
-  // Gentle convex glass sheen.
-  cx.globalCompositeOperation = 'screen';
-  if (!_gradCrtGlass) {
-    _gradCrtGlass = cx.createRadialGradient(
-      r.x + r.w * 0.34, r.y + r.h * 0.22, 0,
-      r.x + r.w * 0.34, r.y + r.h * 0.22, r.w * 0.95
-    );
-    _gradCrtGlass.addColorStop(0, 'rgba(255,255,255,0.105)');
-    _gradCrtGlass.addColorStop(0.28, 'rgba(160,220,255,0.040)');
-    _gradCrtGlass.addColorStop(1, 'rgba(0,0,0,0)');
-  }
-  cx.fillStyle = _gradCrtGlass;
-  cx.fillRect(r.x, r.y, r.w, r.h);
-
-  // CRT scanlines — single fillRect with a cached 1×3 repeat pattern.
-  cx.globalCompositeOperation = 'source-over';
-  cx.globalAlpha = 0.16;
-  if (!_crtScanPattern) {
-    const pc = document.createElement('canvas');
-    pc.width = 1; pc.height = 3;
-    const pc2 = pc.getContext('2d');
-    pc2.fillStyle = '#000';
-    pc2.fillRect(0, 0, 1, 1);
-    _crtScanPattern = cx.createPattern(pc, 'repeat');
-  }
-  cx.fillStyle = _crtScanPattern;
-  cx.fillRect(r.x, r.y, r.w, r.h);
-
-  // Subtle rolling light band.
-  cx.globalAlpha = 0.08;
-  cx.globalCompositeOperation = 'screen';
-  const bandY = r.y + ((t * 18) % (r.h + 30)) - 15;
-  const band = cx.createLinearGradient(0, bandY - 10, 0, bandY + 10);
-  band.addColorStop(0, 'rgba(255,255,255,0)');
-  band.addColorStop(0.5, 'rgba(190,230,255,0.55)');
-  band.addColorStop(1, 'rgba(255,255,255,0)');
-  cx.fillStyle = band;
-  cx.fillRect(r.x, bandY - 10, r.w, 20);
-
-  // Darkened tube edges, so video feels inside glass.
-  cx.globalAlpha = 1;
-  cx.globalCompositeOperation = 'multiply';
-  if (!_gradCrtEdge) {
-    _gradCrtEdge = cx.createRadialGradient(
-      r.x + r.w * 0.5, r.y + r.h * 0.5, r.h * 0.25,
-      r.x + r.w * 0.5, r.y + r.h * 0.5, r.w * 0.78
-    );
-    _gradCrtEdge.addColorStop(0, 'rgba(255,255,255,0)');
-    _gradCrtEdge.addColorStop(1, 'rgba(0,0,0,0.36)');
-  }
-  cx.fillStyle = _gradCrtEdge;
-  cx.fillRect(r.x, r.y, r.w, r.h);
-
-  cx.restore();
 
   // Soft spill from the TV onto its casing and stand.
   if (state.tvOn) {
