@@ -4,36 +4,36 @@
 
 // v3.1: new key so the new 'alive' defaults reach browsers with old saved settings
 const LS_SETTINGS = 'hush_cityfx_settings_v2';
-const LS_QUADS    = 'hush_cityfx_quads_32_dusk';
-const LS_MASKS    = 'hush_cityfx_masks_32_dusk';
+const LS_QUADS    = 'hush_cityfx_quads_32_metropolis';
+const LS_MASKS    = 'hush_cityfx_masks_32_metropolis';
 
 // ── Billboard catalogue (names + approximate regions for reference/resets) ────
 export const CITY_BILLBOARDS = [
-  { x: 673, y: 327, w: 92, h: 49, name: 'leftTower' },
-  { x: 1082, y: 360, w: 63, h: 50, name: 'midRightSquare' },
-  { x: 1124, y: 523, w: 131, h: 50, name: 'lowerWide' },
-  { x: 1232, y: 429, w: 89, h: 57, name: 'rightStack' },
+  { x: 616, y: 485, w: 84, h: 41, name: 'leftTower' },
+  { x: 1156, y: 580, w: 38, h: 29, name: 'midRightSquare' },
+  { x: 1269, y: 502, w: 87, h: 38, name: 'lowerWide' },
+  { x: 1361, y: 289, w: 48, h: 128, name: 'rightStack' },
 ];
 
 // Tuned perspective-correct quad corners, matched to the 3.2 city-night.webp asset.
 // Reset billboard uses these, not rectangular CITY_BILLBOARDS.
 const QUAD_DEFAULTS = [
-  { name: 'leftTower', tl:{x:673,y:327}, tr:{x:765,y:327}, br:{x:765,y:376}, bl:{x:673,y:376} },
-  { name: 'midRightSquare', tl:{x:1082,y:360}, tr:{x:1145,y:360}, br:{x:1145,y:410}, bl:{x:1082,y:410} },
-  { name: 'lowerWide', tl:{x:1124,y:523}, tr:{x:1255,y:523}, br:{x:1255,y:573}, bl:{x:1124,y:573} },
-  { name: 'rightStack', tl:{x:1232,y:429}, tr:{x:1321,y:429}, br:{x:1321,y:486}, bl:{x:1232,y:486} },
+  { name: 'leftTower', tl:{x:616,y:485}, tr:{x:700,y:489}, br:{x:700,y:526}, bl:{x:616,y:524} },
+  { name: 'midRightSquare', tl:{x:1156,y:581}, tr:{x:1194,y:580}, br:{x:1194,y:608}, bl:{x:1156,y:609} },
+  { name: 'lowerWide', tl:{x:1269,y:508}, tr:{x:1356,y:502}, br:{x:1356,y:535}, bl:{x:1269,y:540} },
+  { name: 'rightStack', tl:{x:1361,y:300}, tr:{x:1409,y:289}, br:{x:1409,y:417}, bl:{x:1361,y:414} },
 ];
 
 // ── Light mask zones — defines where window lights may appear ─────────────────
 export const CITY_LIGHT_MASKS = [
-  { name: 'leftTallTower', x: 544, y: 295, w: 56, h: 186 },
-  { name: 'leftMidTower', x: 674, y: 390, w: 91, h: 184 },
-  { name: 'leftFlats', x: 433, y: 524, w: 161, h: 113 },
-  { name: 'centreCluster', x: 811, y: 546, w: 203, h: 66 },
-  { name: 'rightMidTower', x: 1083, y: 419, w: 69, h: 90 },
-  { name: 'rightLargeTower', x: 1263, y: 500, w: 68, h: 124 },
-  { name: 'farRightCluster', x: 1341, y: 485, w: 91, h: 117 },
-  { name: 'lowerCity', x: 735, y: 589, w: 667, h: 45 },
+  { name: 'leftTallTower', x: 475, y: 300, w: 72, h: 124 },
+  { name: 'leftMidTower', x: 599, y: 361, w: 61, h: 90 },
+  { name: 'leftFlats', x: 450, y: 495, w: 87, h: 129 },
+  { name: 'centreCluster', x: 887, y: 515, w: 144, h: 46 },
+  { name: 'rightMidTower', x: 1116, y: 471, w: 76, h: 79 },
+  { name: 'rightLargeTower', x: 1260, y: 415, w: 83, h: 73 },
+  { name: 'farRightCluster', x: 1423, y: 329, w: 34, h: 156 },
+  { name: 'lowerCity', x: 849, y: 601, w: 290, h: 36 },
 ];
 
 // ── Settings ──────────────────────────────────────────────────────────────────
@@ -238,11 +238,12 @@ export function getCityFxNightFactor() {
 
 // ── Billboard colour palette ──────────────────────────────────────────────────
 const _BB_COLS = [
-  [  0, 195, 255],   // cyan
-  [255,  48, 188],   // magenta
-  [255, 158,  28],   // amber
-  [118, 255, 128],   // green
-  [172,  80, 255],   // violet
+  [255, 105, 40],   // sunset
+  [145, 88, 202],   // street screen
+  [28, 195, 202],   // fish
+  [240, 55, 111],   // crane
+  [55, 155, 228],   // blue
+  [235, 88, 61],    // coral
 ];
 
 // ── Draw: billboard animated screen content ───────────────────────────────────
@@ -262,7 +263,7 @@ const _BB_COLS = [
 function _drawBillboardAlive(ctx, q, bnd, qi, at, eff, s) {
   const col  = _BB_COLS[qi % _BB_COLS.length];
   const col2 = _BB_COLS[(qi + 2) % _BB_COLS.length];
-  const dMix = 0.5 + 0.5 * Math.sin(at * 0.11 + qi * 1.27);
+  const dMix = 0.15 + 0.15 * Math.sin(at * 0.11 + qi * 1.27);
   const cr = (col[0] + (col2[0] - col[0]) * dMix) | 0;
   const cg = (col[1] + (col2[1] - col[1]) * dMix) | 0;
   const cb = (col[2] + (col2[2] - col[2]) * dMix) | 0;
@@ -280,7 +281,7 @@ function _drawBillboardAlive(ctx, q, bnd, qi, at, eff, s) {
   ctx.save();
   // 1. Glow spilling onto the building around the screen (no clip)
   ctx.globalCompositeOperation = 'lighter';
-  const haloR = Math.max(bnd.w, bnd.h) * 1.25;
+  const haloR = Math.sqrt(bnd.w * bnd.h) * 1.25;
   const halo = ctx.createRadialGradient(cxq, cyq, Math.min(bnd.w, bnd.h) * 0.3, cxq, cyq, haloR);
   halo.addColorStop(0, `rgba(${cr},${cg},${cb},${(0.16 * eff * (0.6 + 0.4 * breathe) * (1 - 0.6 * dip)).toFixed(3)})`);
   halo.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
