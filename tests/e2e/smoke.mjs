@@ -260,6 +260,26 @@ await check('Vesper: lazy tape, caption seek, volume and channel exit', async ()
   } finally { await context.close(); }
 });
 
+await check('Vesper: retry a lost tape and clear controls on power off', async () => {
+  const {page,context,errors}=await openPage({viewport:{width:844,height:390}});
+  try {
+    if (!await page.$eval('#vesperTape',v=>v.canPlayType('video/mp4; codecs="avc1.42E01E, mp4a.40.2"'))) return;
+    await page.route('**/vesper.mp4',route=>route.abort(),{times:1});
+    await page.mouse.click(620,218);
+    await page.click('#tvUi [data-tvch="3"]');
+    await page.waitForFunction(()=>!!document.getElementById('vesperTape').error);
+    await page.click('#interview');
+    await page.waitForFunction(()=>window.__hush.broadcast.tape?.currentTime>.1);
+    await page.click('#tvPow');
+    assert.equal(await page.isVisible('#vesperControls'),false);
+    assert.equal(await page.locator('#tvUi [data-tvch].on').count(),0);
+    await page.$eval('[data-action="tv-off"]',el=>el.click());
+    await page.waitForFunction(()=>window.__hush.broadcast.tape?.currentTime>.1);
+    assert.equal(await page.$eval('#vesperTape',v=>v.muted),false);
+    assert.deepEqual(errors,[]);
+  } finally { await context.close(); }
+});
+
 await check('Vesper: on-demand premiere leaves music and natural cooldown alone', async () => {
   const { page, context, errors } = await openPage();
   const result = await page.evaluate(() => {

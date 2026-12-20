@@ -68,12 +68,16 @@ export function createVesperPlayer(state, reduced) {
   }
   function start(){
     archive=false;
-    if(!video.src) video.src='assets/vesper.mp4';
+    if(!video.src || video.error) video.src='assets/vesper.mp4';
     else video.currentTime=0;
     play();
   }
   function sync(restart=false){
-    const active=state.tvOn && state.tvCh===3 && !reduced() && !failed;
+    const selected=state.tvOn && state.tvCh===3;
+    // Keep the stills after a network error. Retry only on a deliberate
+    // restart or a fresh tune-in, never on every settings change.
+    if(restart || !selected) failed=false;
+    const active=selected && !reduced() && !failed;
     if(!active || document.hidden){
       ++epoch;
       if(!video.paused) video.pause();
@@ -87,7 +91,8 @@ export function createVesperPlayer(state, reduced) {
     watching=true;
   }
   function tick(){
-    if(watching && archive && broadcast.reelTime>=132 && !document.hidden) start();
+    if(!watching || failed) return;
+    if(archive && broadcast.reelTime>=132 && !document.hidden) start();
     broadcast.tape=watching && !archive && !document.hidden && video.readyState>=2 ? video : null;
     const focused=state.focus==='tv';
     if(focusGain && near!==focused){

@@ -7,7 +7,7 @@ import { FX_LIST, fxSettings, setFx } from '../render/scene-fx.js';
 
 const CLOCK_KEY = 'hush.clock.v1';
 
-export function createMenu({ state, UI, updateUiState, showLabel, onAudioInteract, refreshLiveWeather }) {
+export function createMenu({ state, UI, updateUiState, showLabel, onAudioInteract, onVesper, refreshLiveWeather }) {
   const menu = UI.wmUi;
   if (!menu) return { sync() {}, open() {}, close() {}, isOpen: () => false };
 
@@ -75,7 +75,10 @@ export function createMenu({ state, UI, updateUiState, showLabel, onAudioInterac
       state.winOpen = !state.winOpen;
       showLabel(state.winOpen ? '[ WINDOW OPEN ]' : '[ WINDOW CLOSED ]', '#c7f0ff');
     },
-    'tv-off': () => { state.tvOn = !state.tvOn; },
+    'tv-off': () => {
+      if(!state.tvOn && state.tvCh===3) onVesper?.();
+      state.tvOn = !state.tvOn;
+    },
     clock: () => {
       if (!UI.clock) return;
       const show = UI.clock.style.display === 'none';

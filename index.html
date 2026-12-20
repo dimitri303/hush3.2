@@ -100,6 +100,14 @@
     #clock .time{font-size:22px}
     #wm{font-size:11px}
   }
+  @media (max-height:620px){
+    #tvUi{padding:8px 10px;bottom:-10px}
+    #tvUi .ftitle{display:none}
+    #tvUi .chip,#tvUi .btn{padding:6px 8px;font-size:10px}
+    #tvUi .frow{justify-content:center}
+    #tvUi #tvCaption:not(:empty){bottom:calc(100% + 5px);font-size:12px;padding:4px 8px}
+    #tvUi #vesperControls{margin-top:6px}
+  }
   #presenceToast{
     position:fixed;top:20px;left:50%;
     transform:translateX(-50%) translateY(-8px);

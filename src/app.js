@@ -1272,7 +1272,10 @@ function showLabel(text, color = '#b4f2ff', hold = 1.1) {
 function updateUiState() {
   syncHotspotsFromLayout();
 
-  document.querySelectorAll('.fcard').forEach(el => el.classList.remove('show'));
+  const activeCard=hotspots.find(h=>h.id===state.focus)?.card;
+  document.querySelectorAll('.fcard').forEach(el => {
+    if(el.id!==activeCard) el.classList.remove('show');
+  });
 
   if (focusUiTimer) {
     clearTimeout(focusUiTimer);
@@ -1283,7 +1286,7 @@ function updateUiState() {
     const focusId = state.focus;
     const h = hotspots.find(s => s.id === focusId);
 
-    if (h?.card && UI[h.card]) {
+    if (h?.card && UI[h.card] && !UI[h.card].classList.contains('show')) {
       focusUiTimer = setTimeout(() => {
         if (state.focus !== focusId) return;
         UI[h.card].classList.add('show');
@@ -1294,7 +1297,7 @@ function updateUiState() {
   UI.back.classList.toggle('show', !!state.focus);
 
   document.querySelectorAll('[data-source]').forEach(el => el.classList.toggle('on', el.dataset.source === state.musicSource));
-  document.querySelectorAll('[data-tvch]').forEach(el => el.classList.toggle('on', +el.dataset.tvch === state.tvCh));
+  document.querySelectorAll('[data-tvch]').forEach(el => el.classList.toggle('on', state.tvOn && +el.dataset.tvch === state.tvCh));
   document.querySelectorAll('[data-weather]').forEach(el => el.classList.toggle('on', !!state.weather[el.dataset.weather]));
   document.getElementById('weatherLive')?.classList.toggle('on', !!state.weatherLive);
   updateWeatherAge();
@@ -1423,7 +1426,10 @@ function applyFocusTransform(instant = false) {
   const baseLeft = (innerWidth - baseW) / 2;
   const baseTop  = (innerHeight - baseH) / 2;
   const desiredX = innerWidth  * h.zoom.ax;
-  const desiredY = innerHeight * h.zoom.ay;
+  // Leave the lower portion of short screens for TV controls and captions.
+  const desiredY = state.focus==='tv' && innerHeight<=620
+    ? Math.min(innerHeight*h.zoom.ay, (innerHeight-155)/2+6)
+    : innerHeight*h.zoom.ay;
   const tx = desiredX - baseLeft - c.x * SCALE * s;
   const ty = desiredY - baseTop  - c.y * SCALE * s;
   canvas.style.transformOrigin = '0 0';
@@ -1527,6 +1533,7 @@ settingsMenu = createMenu({
   updateUiState,
   showLabel,
   onAudioInteract: ensureAudioContext,
+  onVesper: () => { if(!prefersReducedMotion()) player.listen(); },
   refreshLiveWeather: () => liveWeather.refresh(),
 });
 
