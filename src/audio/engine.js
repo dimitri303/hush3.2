@@ -750,3 +750,16 @@ function stationSignature() {
     source.stop(t+.65);
   }
 }
+
+export function distantPop(open) {
+  if (!actx || actx.state!=='running') return;
+  const src=actx.createBufferSource(), filter=actx.createBiquadFilter(), gain=actx.createGain();
+  const t=actx.currentTime;
+  src.buffer=_noise();
+  filter.frequency.value=155+open*115;
+  gain.gain.setValueAtTime(.055+.05*open,t);
+  gain.gain.exponentialRampToValueAtTime(.0001,t+.87);
+  src.connect(filter).connect(gain).connect(cityBus);
+  src.start(t);
+  src.stop(t+.9);
+}
