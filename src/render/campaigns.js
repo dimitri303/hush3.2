@@ -1,6 +1,8 @@
 import { images } from '../assets/loader.js';
-import { powerCutAt, brands, campaignAt, DARK, ORIGINAL } from '../scene/districts.js';
+import { powerCutAt, campaignAt, DARK, ORIGINAL } from '../scene/districts.js';
 
+import { artwork as brands, broadcast } from '../scene/media.js';
+import { printAd } from './broadcast.js';
 const paint = [[95,162,221],[67,190,230],[200,122,184],[114,160,224]];
 const screens = paint.map(() => ({ current: ORIGINAL, previous: ORIGINAL, mix: 1, started: 0 }));
 
@@ -15,6 +17,7 @@ function drawTile(ctx, id, q, bounds, img, strength) {
     // Map to the billboard axes, including the downhill slant on West Exchange.
     const {tl, tr, bl} = q;
     ctx.transform(tr.x - tl.x, tr.y - tl.y, bl.x - tl.x, bl.y - tl.y, tl.x, tl.y);
+    if (id>=6) { printAd(ctx,id,0,0,1,1); ctx.restore(); return; }
     const w = img.naturalWidth / 2, h = img.naturalHeight / 3;
     ctx.drawImage(img, id % 2 * w + 1, Math.floor(id / 2) * h + 1, w - 2, h - 2,
       -0.015, -0.02, 1.03, 1.04);
@@ -28,6 +31,7 @@ export function drawCampaign(ctx, q, b, i, env, settings, intensity, light) {
   const { hour, time, reduced } = env;
   const offline = env.events.get('billboardOff');
   let next = campaignAt(i, hour, time * settings.billboardAnimSpeed);
+  if (next !== DARK && broadcast.screen===i && broadcast.sign>=0 && images.vale?.naturalWidth) next=broadcast.sign;
   if (!env.campaigns || !img?.naturalWidth || !img.complete) next = ORIGINAL;
   if ((offline && offline.seed % screens.length === i)
       || powerCutAt(env.events.get('blackout'), b.x + b.w / 2, b.y + b.h / 2)) next = DARK;

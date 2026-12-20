@@ -33,6 +33,8 @@ export const FX_LIST = [
   ['neonSpill', 'NEON ON ROOM'],
   ['glassReflect', 'ROOM IN GLASS'],
   ['condensation', 'CONDENSATION'],
+  ['broadcasts', 'CITY BROADCASTS'],
+  ['idents', 'RADIO IDENTS'],
   ['rareEvents', 'RARE EVENTS'],
   ['roomSounds', 'SILL DRIPS'],
   ['objectSounds', 'OBJECT SOUNDS'],

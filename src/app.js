@@ -413,6 +413,7 @@ const env = createEnvironment({
   seed: (Date.now() / 1000) | 0,
   onThunder: ({ delay, near }) => triggerThunder({ delay, near, windowOpen: state.winAnim > 0.5 }),
 });
+import { tune, broadcast } from './scene/media.js';
 const events = createEventScheduler({ rng: env.rng });
 events.enabled = fxSettings.rareEvents !== false;
 restoreSettings(state);
@@ -629,6 +630,8 @@ function updateEnvironment(dt) {
     night, clear: !w.rain && !w.snow && !w.thunderstorm, raining: !!w.rain, storm: !!w.thunderstorm,
     trainsRunning: fxSettings.trains && env.routine.trains > 0.1,
   });
+  broadcast.ident = fxSettings.idents && fxSettings.broadcasts && fxSettings.campaigns;
+  tune(env.time, fxSettings.broadcasts && fxSettings.campaigns);
   // A train held at a signal: the next train in view stops short of the middle
   const hold = events.get('trainHold');
   if (hold && !hold.used) {
@@ -1641,7 +1644,7 @@ window.addEventListener('keydown', (e) => {
 // Measurement hook for the browser perf script (scripts/perf.mjs): render work
 // per frame is only recorded while _probe.on is set, so normal use pays nothing.
 const _probe = { on: false, work: [] };
-window.__hush = { state, gfx, updateUiState, probe: _probe, env, events, envDebug, glassDebug, glassStats, envAudioDebug, audio: getAudioBuses };
+window.__hush = { broadcast, state, gfx, updateUiState, probe: _probe, env, events, envDebug, glassDebug, glassStats, envAudioDebug, audio: getAudioBuses };
 
 // snow + rain seeded at module level
 loadAssets(UI);
