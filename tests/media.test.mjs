@@ -14,7 +14,7 @@ test('VELA leads from CRT to a single billboard, with quiet gaps',()=>{
 
 import {premiereAt,cityBooking} from '../src/scene/media.js';
 test('premiere staggers signs, honours darkness, ends and respects motion settings',()=>{
-  const fx={premiere:true,campaigns:true,broadcasts:true,rareEvents:true};
+  const fx={airship:true,premiere:true,campaigns:true,broadcasts:true,rareEvents:true};
   tune(20,true);
   premiereAt({t:18,dur:200},fx,false);
   assert.equal(broadcast.tv,7);
@@ -24,5 +24,17 @@ test('premiere staggers signs, honours darkness, ends and respects motion settin
   tune(20,true);
   premiereAt({t:18,dur:200},fx,true);
   assert.equal(cityBooking(1,5),5);
+  assert.equal(broadcast.tv,-1);
+});
+
+test('a single-photo commercial stays visible through its midpoint',()=>{
+  tune(402,true);
+  assert.equal(broadcast.tv,1);
+  assert.equal(broadcast.fade,1);
+});
+test('switching off the airship also stops its linked takeover',()=>{
+  tune(10,true);
+  premiereAt({t:20,dur:190},{premiere:true,airship:false,rareEvents:true,campaigns:true,broadcasts:true},false);
+  assert.equal(broadcast.premiere,null);
   assert.equal(broadcast.tv,-1);
 });

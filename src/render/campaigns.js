@@ -17,7 +17,17 @@ function drawTile(ctx, id, q, bounds, img, strength) {
     // Map to the billboard axes, including the downhill slant on West Exchange.
     const {tl, tr, bl} = q;
     ctx.transform(tr.x - tl.x, tr.y - tl.y, bl.x - tl.x, bl.y - tl.y, tl.x, tl.y);
-    if (id>=6) { printAd(ctx,id,0,0,1,1); ctx.restore(); return; }
+    if (id>=6) {
+      // Undo the unit-square scale before cropping the portrait to its screen.
+      const width=Math.hypot(tr.x-tl.x,tr.y-tl.y);
+      const height=Math.hypot(bl.x-tl.x,bl.y-tl.y);
+      if (width && height) {
+        ctx.scale(1/width,1/height);
+        printAd(ctx,id,0,0,width,height);
+      }
+      ctx.restore();
+      return;
+    }
     const w = img.naturalWidth / 2, h = img.naturalHeight / 3;
     ctx.drawImage(img, id % 2 * w + 1, Math.floor(id / 2) * h + 1, w - 2, h - 2,
       -0.015, -0.02, 1.03, 1.04);

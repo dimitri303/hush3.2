@@ -75,3 +75,15 @@ test('airship cooldown survives reload and forced previews leave no history',()=
   assert.equal(b.cooldownUntil.airship,7080);
   assert.equal(b.cooldownUntil.fireworks,0);
 });
+
+test('major starts are exclusive and the visible-time checkpoint survives abrupt exits',()=>{
+  let value;
+  const storage={setItem:(_,s)=>{value=s},getItem:()=>value};
+  const scheduler=createEventScheduler({storage});
+  scheduler.start('airship');
+  assert.equal(scheduler.start('fireworks'),null);
+  scheduler.update(60,night);
+  const restored=createEventScheduler({storage});
+  assert.equal(restored.cooldownUntil.airship,7140);
+  assert.equal(restored.start('airship'),null);
+});

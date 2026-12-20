@@ -55,6 +55,7 @@ export function createEventScheduler({ storage, rng = Math.random, tuning = EVEN
     for(const name of EVENT_NAMES) if(Number.isFinite(data[name]))
       ev.cooldownUntil[name]=Math.min(tuning.defs[name].cooldownS,Math.max(0,data[name]));
   } catch {}
+  let nextSave = 60;
   ev.persist=()=>{
     if(!storage) return;
     try {
@@ -69,6 +70,8 @@ export function createEventScheduler({ storage, rng = Math.random, tuning = EVEN
   ev.start = (name, { force = false } = {}) => {
     const def = tuning.defs[name];
     if (!def || isActive(name)) return null;
+    if (!force && (!ev.enabled || ev.elapsed < ev.cooldownUntil[name] ||
+        (def.major && ev.active.some(a => tuning.defs[a.name].major)))) return null;
     const a = { name, t: 0, dur: def.durS[0] + rng() * (def.durS[1] - def.durS[0]), seed: Math.floor(rng() * 1e9), forced: force };
     ev.active.push(a);
     ev.last = name;
@@ -84,6 +87,10 @@ export function createEventScheduler({ storage, rng = Math.random, tuning = EVEN
   // c: { night, clear, raining, storm, trainsRunning }
   ev.update = (dt, c) => {
     ev.elapsed += dt;
+    if (storage && ev.elapsed >= nextSave) {
+      nextSave=ev.elapsed+60;
+      ev.persist();
+    }
     for (let i = ev.active.length - 1; i >= 0; i--) {
       const a = ev.active[i];
       a.t += dt;

@@ -902,7 +902,7 @@ function applyAdaptiveQuality(dt) {
   if (avgFrameMs > lowThresholdMs) {
     lowFpsStreak += 1;
     highFpsStreak = 0;
-  } else if (avgWorkMs < highThresholdMs) {
+  } else if (!fxSettings.lowPower && avgWorkMs < highThresholdMs) {
     highFpsStreak += 1;
     lowFpsStreak = 0;
   } else {
@@ -1016,6 +1016,7 @@ function updateParticles(dt) {
     const slope = rainSlope(windX, state.t);
     const aspect = layout.win.w / layout.win.h;
     for (const layer of rainLayers) {
+      if (fxSettings.lowPower && layer===rainLayers[1]) continue;
       for (const d of layer) advanceRain(d, dt, slope, aspect, state.weather.thunderstorm);
     }
   }
@@ -1023,6 +1024,7 @@ function updateParticles(dt) {
   // Snow layers — gentle layered drift
   if (state.weather.snow) {
     snowFlakes.forEach((layer, li) => {
+      if (fxSettings.lowPower && li===1) return;
       const speedMul = [0.55, 0.75, 1.0][li];
       layer.forEach(f => {
         f.y += f.vy * dt * speedMul;
@@ -1086,7 +1088,8 @@ function render(ts) {
   const _workStart = performance.now();
   frameCount += 1;
 
-  const dt = state.lastTs ? Math.min(0.05, (ts - state.lastTs) / 1000) : 0.016;
+  const frameSeconds = state.lastTs ? (ts - state.lastTs) / 1000 : 0.016;
+  const dt = Math.min(0.05, frameSeconds);
   state.lastTs = ts;
   state.t = ts / 1000;
   state.dt = dt;
@@ -1097,7 +1100,8 @@ function render(ts) {
   updateMicroMotion(dt);
   _speakerEnergy = readSpeakerEnergy(getMusicAnalyser(), state.musicOn);
   if (themeTransition.active) themeTransition.t += dt;
-  applyAdaptiveQuality(dt);
+  // Animation steps are clamped. The 20 fps budget needs actual frame intervals.
+  applyAdaptiveQuality(Math.min(.25, frameSeconds));
   if (cameraTransitionTimer > 0) {
     cameraTransitionTimer = Math.max(0, cameraTransitionTimer - dt);
     gfx.transitioning = cameraTransitionTimer > 0;

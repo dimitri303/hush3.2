@@ -19,7 +19,7 @@ export function tune(t, enabled) {
   const start = 104 + (slot*73)%135;
   broadcast.brand = id;
   broadcast.tv = enabled && age>=36 && age<51 ? (age<42 && id>=6 ? id^1 : id) : -1;
-  broadcast.fade = Math.max(0,Math.min(1,age-36,51-age,Math.abs(age-42)));
+  broadcast.fade = Math.max(0,Math.min(1,age-36,51-age,id>=6 ? Math.abs(age-42) : 1));
   broadcast.screen = [1,0,3,2][slot%4];
   broadcast.sign = enabled && age>=start && age<start+70 ? id : -1;
 }
@@ -27,7 +27,7 @@ export function tune(t, enabled) {
 // Offsets are relative to the event, never to the user's wall clock.
 export function premiereAt(a,fx,reduced) {
   broadcast.premiere=null;
-  if(!a || reduced || !fx.premiere || !fx.campaigns || !fx.broadcasts || !fx.rareEvents) return;
+  if(!a || reduced || !fx.airship || !fx.premiere || !fx.campaigns || !fx.broadcasts || !fx.rareEvents) return;
   broadcast.premiere=a;
   broadcast.brand=6;
   broadcast.sign=-1;
