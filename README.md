@@ -1,4 +1,4 @@
-# Hush OS 3.3
+# Hush OS 3.3.1
 
 An ambient room for a second monitor: a quiet apartment above a neon city, drawn entirely with Canvas 2D. The light follows the real London day, the weather on the window can follow the real London weather, and the room reacts to it.
 
@@ -14,7 +14,7 @@ Click things in the room to use them:
 |---|---|
 | Window | Weather (live London, clear, rain, snow, storm), open or close the window, lean out |
 | Hi-fi | Vinyl or radio, play and pause, previous and next |
-| TV | Ambient, anime and Night Drive channels, power |
+| TV | Ambient, Anime, Night Drive and Vesper channels, power and premiere replay |
 | Lamp | On and off |
 | Hologram cube | Changes the mood |
 | Clock | Opens Settings |
@@ -57,3 +57,7 @@ The city follows the apartment clock. West Exchange empties floor by floor. In K
 The six posters share one WebP atlas. Settings → Effects → Local Adverts restores the painted signs when switched off. City Routines controls the opening hours and neighbourhood lights. With routines disabled, the signs use their 22:00 programme. To preview the schedules, enable debug mode with Ctrl+Shift+G, press E and change the hour. Allow four seconds for fades with reduced motion.
 
 Wet roads bring out the tyres on the existing traffic recording. Buildings soften the train as each carriage passes behind them. There is no continuous electrical tone.
+
+### Vesper · After Hours
+
+Choose Vesper on the CRT or in Settings → Room for Harper Vale’s silent 48-second photographic loop. The hi-fi keeps playing independently. Play Midnight Premiere selects Vesper and returns the camera to the room for a condensed 65-second showing. The TV remains on Vesper when the showing ends. Stop it from either control panel, by powering off the TV or by changing channels. Replay respects reduced motion and the individual city effect switches. A major event already under way must finish first. The natural premiere schedule and cooldown stay independent.

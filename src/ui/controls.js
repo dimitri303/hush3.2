@@ -54,9 +54,9 @@ export function setupUiControls(deps) {
 
     if (state.focus === hit.id) {
       if (hit.id === 'tv') {
-        state.tvCh = (state.tvCh + 1) % 3;
+        state.tvCh = (state.tvCh + 1) % 4;
         updateUiState();
-        showLabel(['[ AMBIENT ]', '[ ANIME ]', '[ NIGHT DRIVE ]'][state.tvCh], '#b4f2ff');
+        showLabel(['[ AMBIENT ]', '[ ANIME ]', '[ NIGHT DRIVE ]', '[ VESPER · AFTER HOURS ]'][state.tvCh], '#b4f2ff');
         return;
       }
       if (hit.id === 'hifi') {
@@ -130,7 +130,7 @@ export function setupUiControls(deps) {
   UI.musicPrev.addEventListener('click', () => stepMusic(-1));
   UI.musicNext.addEventListener('click', () => stepMusic(1));
 
-  document.querySelectorAll('[data-tvch]').forEach((el) => el.addEventListener('click', () => { state.tvCh = +el.dataset.tvch; updateUiState(); }));
+  document.querySelectorAll('[data-tvch]').forEach((el) => el.addEventListener('click', () => { state.tvOn=true; state.tvCh = +el.dataset.tvch; updateUiState(); }));
   UI.tvPow.addEventListener('click', () => { state.tvOn = !state.tvOn; updateUiState(); });
   UI.winToggle.addEventListener('click', () => { onAudioInteract?.(); state.winOpen = !state.winOpen; updateUiState(); showLabel(state.winOpen ? '[ WINDOW OPEN ]' : '[ WINDOW CLOSED ]', '#c7f0ff'); });
   UI.winLean.addEventListener('click', () => { state.leanOut = !state.leanOut; updateUiState(); showLabel(state.leanOut ? '[ LEAN OUT ]' : '[ STEP BACK ]', '#c7f0ff'); });

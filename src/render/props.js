@@ -318,6 +318,7 @@ export function drawRecordPlayer() {
   cx.restore();
 }
 
+import { vesper, vesperColour } from './vesper.js';
 import { commercial } from './broadcast.js';
 export function drawTV() {
   const s = layout.screen;
@@ -338,7 +339,7 @@ export function drawTV() {
 
   // 3. Screen glow spill onto room
   if (state.tvOn) {
-    const col = state.tvCh === 0 ? '100,140,255' : state.tvCh === 2 ? '255,170,100' : '160,100,255';
+    const col = state.tvCh === 3 ? vesperColour().join(',') : state.tvCh === 0 ? '100,140,255' : state.tvCh === 2 ? '255,170,100' : '160,100,255';
     const g = cx.createRadialGradient(s.x + s.w * 0.5, s.y + s.h * 0.5, 4, s.x + s.w * 0.5, s.y + s.h * 2, 100);
     g.addColorStop(0, `rgba(${col},.10)`);
     g.addColorStop(1, 'transparent');
@@ -378,6 +379,9 @@ function updateTvLight() {
     }
     r = _tvLight.tr ?? 160; g = _tvLight.tg ?? 120; b = _tvLight.tb ?? 220;
     lum = (0.3 * r + 0.59 * g + 0.11 * b) / 255;
+  } else if (state.tvCh === 3) {
+    [r,g,b] = vesperColour();
+    lum = .43;
   } else if (state.tvCh === 2) {
     // night drive: sodium amber with passing lights
     const pass = Math.max(0, Math.sin(t * 2.3)) ** 6 + 0.6 * Math.max(0, Math.sin(t * 1.37 + 1)) ** 8;
@@ -481,6 +485,7 @@ function drawTvScreenContent(x, y, w, h) {
 
   const t = state.t;
 
+  if (state.tvCh === 3) return vesper(cx,x,y,w,h);
   if (state.tvCh === 0) {
     // ── AMBIENT ─────────────────────────────────────────
     // Deep blue-purple gradient that slowly breathes

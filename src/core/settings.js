@@ -12,7 +12,7 @@ export function restoreSettings(state) {
     if (k in saved && typeof saved[k] === typeof state[k]) state[k] = saved[k];
   }
   if (!['day', 'sunset', 'night', 'auto'].includes(state.timeMode)) state.timeMode = 'auto';
-  if (![0, 1, 2].includes(state.tvCh)) state.tvCh = 1;
+  if (![0, 1, 2, 3].includes(state.tvCh)) state.tvCh = 1;
   if (![0,1,2].includes(state.musicTrack)) state.musicTrack=0;
   if (state.timeCycle) { state.cycleAt = performance.now(); state.cycleMinutesBase = state.currentMinutes; }
   // A manual weather choice is only kept when live weather is off

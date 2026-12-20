@@ -9,7 +9,8 @@ import { createAmbient } from './ui/ambient.js';
 import { createMenu } from './ui/menu.js';
 import { init as init_sceneFx, drawRoomFx, fxSettings, setFx } from './render/scene-fx.js';
 import { createEnvironment } from './scene/environment.js';
-import { createEventScheduler } from './scene/events.js';
+import { createReplay, premiereBlock } from './scene/vesper.js';
+import { EVENT_TUNING, createEventScheduler } from './scene/events.js';
 import { initCityLife, addedLightOn, drawCityLifeDebug, occupancyStats, painted } from './render/city-life.js';
 import { initGlass, glassDebug, glassStats } from './render/glass.js';
 
@@ -624,6 +625,33 @@ setBillboardEnv({
   events,
 });
 
+const replay = createReplay();
+const replayButtons = [...document.querySelectorAll('[data-replay]')];
+function syncReplay() {
+  for (const button of replayButtons) {
+    button.textContent = replay.current ? 'STOP PREMIERE' :
+      button.closest('#tvUi') ? 'PLAY PREMIERE' : 'PLAY MIDNIGHT PREMIERE';
+    button.classList.toggle('on', !!replay.current);
+  }
+}
+for (const button of replayButtons) button.addEventListener('click', () => {
+  if (replay.current) {
+    replay.stop();
+  } else {
+    const reason = premiereBlock(fxSettings,prefersReducedMotion());
+    if (reason) return showLabel('[ '+reason+' ]','#ffe2bb',3);
+    if (events.active.some(a => EVENT_TUNING.defs[a.name].major))
+      return showLabel('[ CITY EVENT IN PROGRESS ]','#ffe2bb',3);
+    state.tvOn=true;
+    state.tvCh=3;
+    broadcast.reelTime=0;
+    replay.start();
+    settingsMenu?.close();
+    setFocus(null);
+  }
+  syncReplay();
+});
+
 // v3.2: advance the shared environment and rare events once per frame
 let _routineOn = null, _envAudioT = 0;
 function updateEnvironment(dt) {
@@ -634,7 +662,14 @@ function updateEnvironment(dt) {
     hour, night, weather: state.weather, windowOpen: state.winAnim,
     trains: fxSettings.trains, cityRoutine: fxSettings.cityRoutine, reduced: prefersReducedMotion(),
   });
-  events.enabled = fxSettings.rareEvents && !envDebug.eventsPaused;
+  const watching = state.tvOn && state.tvCh===3;
+  broadcast.still=env.reduced;
+  broadcast.reelTime=watching ? (broadcast.reelTime || 0)+dt : 0;
+  if (replay.current) {
+    replay.advance(dt, watching && !premiereBlock(fxSettings,env.reduced));
+    if (!replay.current) syncReplay();
+  }
+  events.enabled = fxSettings.rareEvents && !envDebug.eventsPaused && !replay.current;
   const w = state.weather;
   events.update(dt, {
     fx:fxSettings, hour, reduced:env.reduced,
@@ -651,7 +686,7 @@ function updateEnvironment(dt) {
     }
   }
   tune(env.time, fxSettings.broadcasts && fxSettings.campaigns);
-  premiereAt(events.get("premiere"),fxSettings,env.reduced);
+  premiereAt(replay.current || events.get("premiere"),fxSettings,env.reduced);
   // A train held at a signal: the next train in view stops short of the middle
   const hold = events.get('trainHold');
   if (hold && !hold.used) {
@@ -1677,7 +1712,7 @@ window.addEventListener('keydown', (e) => {
 // Measurement hook for the browser perf script (scripts/perf.mjs): render work
 // per frame is only recorded while _probe.on is set, so normal use pays nothing.
 const _probe = { on: false, work: [] };
-window.__hush = { broadcast, state, gfx, updateUiState, probe: _probe, env, events, envDebug, glassDebug, glassStats, envAudioDebug, audio: getAudioBuses };
+window.__hush = { replay, broadcast, state, gfx, updateUiState, probe: _probe, env, events, envDebug, glassDebug, glassStats, envAudioDebug, audio: getAudioBuses };
 
 // snow + rain seeded at module level
 loadAssets(UI);
