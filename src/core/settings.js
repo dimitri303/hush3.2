@@ -2,7 +2,7 @@
 // Music is never restored as playing: browsers block sound before a click.
 
 const KEY = 'hush.settings.v1';
-const FIELDS = ['theme', 'lampOn', 'tvOn', 'tvCh', 'timeMode', 'timeCycle', 'winOpen', 'musicSource', 'radioStation'];
+const FIELDS = ['theme', 'lampOn', 'tvOn', 'tvCh', 'timeMode', 'timeCycle', 'winOpen', 'musicSource', 'radioStation', 'musicTrack'];
 
 export function restoreSettings(state) {
   let saved = null;
@@ -13,6 +13,7 @@ export function restoreSettings(state) {
   }
   if (!['day', 'sunset', 'night', 'auto'].includes(state.timeMode)) state.timeMode = 'auto';
   if (![0, 1, 2].includes(state.tvCh)) state.tvCh = 1;
+  if (![0,1,2].includes(state.musicTrack)) state.musicTrack=0;
   if (state.timeCycle) { state.cycleAt = performance.now(); state.cycleMinutesBase = state.currentMinutes; }
   // A manual weather choice is only kept when live weather is off
   if (!state.weatherLive && saved.weather && typeof saved.weather === 'object') {
