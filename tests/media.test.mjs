@@ -17,9 +17,9 @@ test('premiere staggers signs, honours darkness, ends and respects motion settin
   const fx={airship:true,premiere:true,campaigns:true,broadcasts:true,rareEvents:true};
   tune(20,true);
   premiereAt({t:18,dur:200},fx,false);
-  assert.equal(broadcast.tv,7);
+  assert.equal(broadcast.tv,8);
   assert.equal(cityBooking(0,1),1);
-  assert.equal(cityBooking(1,5),6);
+  assert.equal(cityBooking(1,5),8);
   assert.equal(cityBooking(1,-2),-2);
   tune(20,true);
   premiereAt({t:18,dur:200},fx,true);

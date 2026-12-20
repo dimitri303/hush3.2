@@ -233,7 +233,7 @@ await check('Harper Vale: saved display options and premiere opt-out', async () 
       document.querySelector('[data-fx="'+k+'"]').classList.contains('on'))];
   });
   assert.deepEqual(saved,[0,'night',true,true]);
-  await page.waitForFunction(()=>window.__hush.broadcast.tv===7);
+  await page.waitForFunction(()=>window.__hush.broadcast.tv===8);
   await page.$eval('[data-fx="premiere"]',el=>el.click());
   await page.waitForFunction(()=>!window.__hush.broadcast.premiere);
   assert.deepEqual(errors,[]);

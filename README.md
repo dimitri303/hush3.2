@@ -58,6 +58,6 @@ The six posters share one WebP atlas. Settings → Effects → Local Adverts res
 
 Wet roads bring out the tyres on the existing traffic recording. Buildings soften the train as each carriage passes behind them. There is no continuous electrical tone.
 
-### Vesper · After Hours
+### Vesper Pictures · After Hours
 
-Choose Vesper on the CRT or in Settings → Room for Harper Vale’s silent 48-second photographic loop. The hi-fi keeps playing independently. Play Midnight Premiere selects Vesper and returns the camera to the room for a condensed 65-second showing. The TV remains on Vesper when the showing ends. Stop it from either control panel, by powering off the TV or by changing channels. Replay respects reduced motion and the individual city effect switches. A major event already under way must finish first. The natural premiere schedule and cooldown stay independent.
+Choose Vesper TV on the CRT or in Settings → Room for a silent 132-second film retrospective starring Harper Vale. The programme includes the Tokyo premiere, an interview portrait, on-set photography and a preview of The Silent City. After Hours credits Kazuo Mori as director and Dimitri Spiropoulos for original music. The hi-fi keeps playing independently. Play Midnight Premiere selects Vesper and returns the camera to the room for a condensed 65-second showing. The TV remains on Vesper when the showing ends. Stop it from either control panel, by powering off the TV or by changing channels. Replay respects reduced motion and the individual city effect switches. A major event already under way must finish first. The natural premiere schedule and cooldown stay independent.

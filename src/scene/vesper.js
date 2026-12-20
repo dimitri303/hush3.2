@@ -1,3 +1,4 @@
+import { programme } from "./films.js";
 // The replay uses the city's existing cue points at triple speed. It owns
 // no scheduler entry, so repeated plays never spend the premiere cooldown.
 export function createReplay() {
@@ -26,5 +27,5 @@ export function premiereBlock(fx, reduced) {
 
 // Each cut is held for twelve seconds, including a two-second dissolve.
 export function shotAt(t) {
-  return Math.floor(t/12)%4;
+  return Math.floor(t/12)%programme.length;
 }

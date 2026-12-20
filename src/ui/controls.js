@@ -56,7 +56,7 @@ export function setupUiControls(deps) {
       if (hit.id === 'tv') {
         state.tvCh = (state.tvCh + 1) % 4;
         updateUiState();
-        showLabel(['[ AMBIENT ]', '[ ANIME ]', '[ NIGHT DRIVE ]', '[ VESPER · AFTER HOURS ]'][state.tvCh], '#b4f2ff');
+        showLabel(['[ AMBIENT ]', '[ ANIME ]', '[ NIGHT DRIVE ]', '[ VESPER PICTURES ]'][state.tvCh], '#b4f2ff');
         return;
       }
       if (hit.id === 'hifi') {

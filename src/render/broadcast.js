@@ -1,7 +1,37 @@
 import { images } from '../assets/loader.js';
 import { artwork, broadcast } from '../scene/media.js';
 
-export function printAd(ctx,id,x,y,w,h) {
+export function filmFrame(ctx,tile,x,y,w,h) {
+  const img=images.cinema;
+  if(!img?.naturalWidth) return;
+  const sw=img.naturalWidth/3, sh=img.naturalHeight/3;
+  const cw=Math.min(sw,sh*w/h), ch=Math.min(sh,sw*h/w);
+  ctx.drawImage(img,tile%3*sw+(sw-cw)/2+2,Math.floor(tile/3)*sh+(sh-ch)/2+2,
+    cw-4,ch-4,x,y,w,h);
+}
+
+export function printAd(ctx,id,x,y,w,h,lettering=true) {
+  const film=artwork[id]?.film;
+  if(film){
+    const wide=w>h*1.45;
+    ctx.fillStyle=film.year===1986?'#0d2336':'#370e1a';
+    ctx.fillRect(x,y,w,h);
+    filmFrame(ctx,film.tile,x,y,wide?h:w,h);
+    if(!lettering) return;
+    if(!wide){
+      ctx.fillStyle='#100716bc';
+      ctx.fillRect(x,y+h*.64,w,h*.36);
+    }
+    const centre=x+(wide?h:0)/2+w/2;
+    const width=(wide?w-h:w)*.93;
+    ctx.fillStyle='#ffe9c1';
+    ctx.textAlign='center';
+    ctx.font='bold '+h*(wide ? .15 : .08)+'px sans-serif';
+    ctx.fillText('HARPER VALE',centre,y+h*(wide ? .4 : .76),width);
+    ctx.font='italic '+h*(wide ? .31 : .17)+'px Georgia, serif';
+    ctx.fillText(film.title,centre,y+h*(wide ? .73 : .94),width);
+    return;
+  }
   const photo = id>=6;
   const img = photo ? images.vale : images.campaigns;
   if (!img?.naturalWidth) return;
