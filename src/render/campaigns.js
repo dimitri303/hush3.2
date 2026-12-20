@@ -50,7 +50,7 @@ export function drawCampaign(ctx, q, b, i, env, settings, intensity, light) {
   light.x = b.x + b.w / 2;
   light.y = b.y + b.h / 2;
   light.level = intensity * ((old === DARK ? 0 : 1 - mix) + (next === DARK ? 0 : mix));
-  light.title = brands[next]?.name ?? (next === DARK ? 'off' : 'original');
+  light.title = ['Yoru','Relay','Kasane','Side B','East Yard','Ito'][next] ?? brands[next]?.name ?? (next === DARK ? 'off' : 'original');
   const colour = 'rgb(' + light.r + ',' + light.g + ',' + light.b + ')';
   ctx.save();
   ctx.globalCompositeOperation = 'screen';
