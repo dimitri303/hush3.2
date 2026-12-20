@@ -18,13 +18,13 @@ import { BLACKOUT_ZONES, powerCutAt, districtLight, shiftStrength, railGaps, car
 
 import { windowLit, hash01 } from '../scene/environment.js';
 import { eventEnvelope } from '../scene/events.js';
-import { CITY_BILLBOARDS } from './city-fx.js';
+import { billboardLight, CITY_BILLBOARDS } from './city-fx.js';
 
 export const CITY_LIFE_TUNING = {
   offAlpha: 0.88,             // how fully a switched-off painted window goes dark
   offColour: [12, 13, 22],    // the facade behind a dark window
   trainY: [603, 609],         // the two tracks (logical px)
-  carLen: 24, carH: 3.6,
+  carH: 3.6,
   viaductAlpha: 0.55,
   roadY: 635,                 // existing avenue (window-view draws the road)
   ventPos: { x: 1336, y: 508 }, // a rooftop plant room on the right
@@ -255,15 +255,22 @@ export function drawTrains(cx, x, y, w, h, night) {
     cx.globalAlpha = 1;
     cx.fillStyle = 'rgb(18,19,27)';
     cx.fillRect(x0, ty, len, T.carH);
-    // lit windows: cool fluorescent, dimmed at night when fewer ride
+    // Wet steel takes a faint wash of light from each train.
     cx.globalCompositeOperation = 'lighter';
-    // a faint wash of carriage light on the deck below
     cx.fillStyle = `rgba(170,200,255,${(0.10 * vis).toFixed(3)})`;
     cx.fillRect(x0, ty + T.carH, len, 2.4);
-    cx.fillStyle = `rgba(215,232,255,${(0.85 * vis).toFixed(3)})`;
+    // Keep blinds, darker seats and carriage colour fixed throughout the trip.
     for (let k = 0; k < tr.cars; k++) {
       const cxp = x0 + k * carPitch;
-      for (let wnd = 2; wnd < T.carLen - 2.5; wnd += 3.1) cx.fillRect(cxp + wnd, ty + 0.9, 2, 1.5);
+      const seed = tr.id + k;
+      cx.fillStyle = hash01(seed, 17) < 0.28 ? '#ffdfac' : '#d2e4ff';
+      const level = vis * (0.64 + 0.22 * hash01(seed, 23));
+      for (let j = 0; j < 7; j++) {
+        const blind = hash01(seed, j);
+        cx.globalAlpha = level * (blind < 0.13 ? 0.13 : 0.66 + blind * 0.34);
+        cx.fillRect(cxp + 2 + j * 3.1, ty + 0.9, 2, 1.5);
+      }
+      cx.globalAlpha = 1;
     }
     // headlight and tail light
     const lead = headX;
@@ -274,6 +281,12 @@ export function drawTrains(cx, x, y, w, h, night) {
     glow.addColorStop(1, 'rgba(255,240,210,0)');
     cx.fillStyle = glow;
     cx.fillRect(lead - 16, ty - 14, 32, 30);
+    if (env.wetness > 0.01) {
+      cx.fillStyle = '#ffe3bd';
+      cx.globalAlpha = env.wetness * vis * 0.32;
+      cx.fillRect(lead - (tr.dir < 0 ? 10 : 0), ty + T.carH, 10, 0.8);
+      cx.globalAlpha = 1;
+    }
     cx.fillStyle = `rgba(255,50,40,${(0.7 * vis).toFixed(3)})`;
     cx.fillRect(tailX - (tr.dir > 0 ? 0 : 1.2), ty + 0.9, 1.2, 1.2);
     cx.globalCompositeOperation = 'source-over';
@@ -287,6 +300,20 @@ export function drawStreetTraffic(cx, x, y, w, h, night) {
   const vis = 0.4 + 0.6 * night;
   cx.save();
   cx.globalCompositeOperation = 'lighter';
+  const wet = env.wetness * vis;
+  // Broken strips of reflected light on the road, fading as it dries.
+  if (wet > 0.01) {
+    for (const b of billboardLight) {
+      if (!b.x || b.level < 0.01) continue;
+      cx.fillStyle = 'rgb(' + b.r + ',' + b.g + ',' + b.b + ')';
+      for (let j = 0; j < 7; j++) {
+        const width = 9 + hash01(b.x, j) * 36;
+        cx.globalAlpha = wet * b.level * (0.14 - j * 0.014);
+        cx.fillRect(b.x - width / 2 + hash01(j, b.y) * 13 - 6, T.roadY + j * 1.3, width, 0.8);
+      }
+    }
+    cx.globalAlpha = 1;
+  }
   for (const c of env.cars) {
     const px = x + c.x * w, py = T.roadY + (c.lane ? 1.2 : 3.6);
     // headlights come towards one side, tail lights the other
@@ -295,7 +322,15 @@ export function drawStreetTraffic(cx, x, y, w, h, night) {
     g.addColorStop(0, `rgba(${col},${(0.75 * vis).toFixed(3)})`);
     g.addColorStop(1, `rgba(${col},0)`);
     cx.fillStyle = g;
-    cx.fillRect(Math.min(px, px - c.dir * c.len), py, c.len, 1.4);
+    const left = Math.min(px, px - c.dir * c.len);
+    cx.fillRect(left, py, c.len, 1.4);
+    if (wet > 0.01) {
+      cx.globalAlpha = 0.38 * wet;
+      cx.fillRect(left, py + 2, c.len, 1);
+      cx.globalAlpha = 0.19 * wet;
+      cx.fillRect(left, py + 3.7, c.len, 0.7);
+      cx.globalAlpha = 1;
+    }
   }
   cx.restore();
 }

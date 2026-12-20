@@ -248,14 +248,30 @@ export function createEnvironment({ seed = 20261220, onThunder, onTrain } = {}) 
     env.nextCar -= dt;
     if (env.nextCar <= 0 && env.cars.length < T.traffic.maxCars) {
       const dir = rng() < 0.5 ? 1 : -1;
-      env.cars.push({ x: dir > 0 ? -0.02 : 1.02, dir, v: rng.range(0.025, 0.06),
-        lane: dir > 0 ? 0 : 1, len: rng.range(5, 12) });
-      env.nextCar = rng.range(0.6, 3.2) / Math.max(0.08, density);
+      const x = dir > 0 ? -0.02 : 1.02;
+      if (env.cars.some(c => c.dir === dir && Math.abs(c.x - x) < 0.035)) {
+        env.nextCar = 0.5;
+      } else {
+        const v = rng.range(0.025, 0.06);
+        env.cars.push({ x, dir, v, cruise: v, lane: dir > 0 ? 0 : 1, len: rng.range(5, 12) });
+        env.nextCar = rng.range(0.6, 3.2) / Math.max(0.08, density);
+      }
     }
     env.nextPass -= dt;
     env.passing.length = 0;
     for (let i = env.cars.length - 1; i >= 0; i--) {
       const car = env.cars[i];
+      // A faster car eases off behind the vehicle ahead on its own lane.
+      // The same speed drives the visible lights, ceiling sweep and tyre wash.
+      let target = car.cruise;
+      for (const other of env.cars) {
+        if (other.dir !== car.dir || other === car) continue;
+        const gap = (other.x - car.x) * car.dir;
+        if (gap > 0 && gap < 0.09) {
+          target = Math.min(target, Math.max(0, other.v + (gap - 0.032) * 0.9));
+        }
+      }
+      car.v += (target - car.v) * (1 - Math.exp(-dt * 4));
       car.x += car.v * car.dir * dt;
       if (car.x < -0.05 || car.x > 1.05) { env.cars.splice(i, 1); continue; }
       const progress = car.dir > 0 ? car.x : 1 - car.x;

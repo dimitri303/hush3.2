@@ -1,3 +1,4 @@
+import { advanceRain, rainSlope } from './scene/weather-motion.js';
 import { createState, createUi } from './core/state.js';
 import { createPresenceToast } from './ui/presence-toast.js';
 import { initGuestbook, openGuestbook } from './ui/guestbook.js';
@@ -986,22 +987,14 @@ function updateParticles(dt) {
 
   // (v3.2: condensation now lives on the glass, src/render/glass.js)
 
-  // Rain layers — update positions and wind
+  // Keep the air moving in dry weather, too, so vapour and snow follow it.
+  setWindX(windX + (Math.sin(state.t * 0.07) * 0.055 - windX) * dt * 0.3);
   if (state.weather.rain || state.weather.thunderstorm) {
-    // Slowly shifting wind gusts
-    setWindX(windX + (Math.sin(state.t * 0.07) * 0.055 - windX) * dt * 0.3);
-    const windAngle = windX + Math.sin(state.t * 0.11) * 0.022;
-    const storm = state.weather.thunderstorm;
-    rainLayers.forEach((layer, li) => {
-      const speedMul = storm ? 1.3 : 1.0;
-      layer.forEach(d => {
-        d.y += d.vy * dt * speedMul;
-        d.x += windAngle * d.vy * dt * speedMul * 0.5;
-        if (d.y > 1.06) { d.y = -0.06; d.x = Math.random(); }
-        if (d.x > 1.05) d.x -= 1.1;
-        if (d.x < -0.05) d.x += 1.1;
-      });
-    });
+    const slope = rainSlope(windX, state.t);
+    const aspect = layout.win.w / layout.win.h;
+    for (const layer of rainLayers) {
+      for (const d of layer) advanceRain(d, dt, slope, aspect, state.weather.thunderstorm);
+    }
   }
 
   // Snow layers — gentle layered drift

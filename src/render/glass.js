@@ -1,3 +1,5 @@
+import { paneTravel } from '../scene/weather-motion.js';
+import { billboardLight } from './city-fx.js';
 // v3.2 immersion pass: the window glass.
 //
 // Replaces three older layers (straight 'streak' lines, 42 drops sliding at a
@@ -9,7 +11,7 @@
 //   up beads in their path and leaving a trail of small ones behind.
 // - After the rain stops the beads stay and evaporate over minutes (they follow
 //   env.wetness), so the glass dries gradually.
-// - Refraction: four times a second one small copy of the view behind the
+// - Refraction: three times a second one small copy of the view behind the
 //   glass is taken; each bead shows a flipped, magnified piece of it. The
 //   still beads are drawn into a cached layer at the same rate, so a frame
 //   costs one drawImage plus the few running drops.
@@ -41,11 +43,12 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 let _snap = null, _layer = null, _layerScale = 0, _tick = 0, _dirty = true;
 export const glassStats = { beads: 0, runners: 0, layerMs: 0 };
 
-function addBead(x, y, r, w, h) {
+function addBead(x, y, r, w = 1071) {
   // merge with an overlapping bead
   for (let i = 0; i < beads.length; i++) {
     const b = beads[i];
     const dx = b.x - x, dy = b.y - y;
+    if ((b.x < w / 2) !== (x < w / 2)) continue;
     if (dx * dx + dy * dy < (b.r + r) * (b.r + r) * 0.8) {
       b.r = Math.sqrt(b.r * b.r + r * r);
       b.x = (b.x + x) / 2; b.y = (b.y + y) / 2;
@@ -62,14 +65,16 @@ function update(dt, w, h) {
   const T = GLASS_TUNING;
   const raining = env.raining;
   const storm = env.storm.on;
-  const closed = 1 - (state.winAnim || 0);
+  const slide = paneTravel(state.winAnim || 0, w);
+  const exposed = w / 2 - slide;
   const wind = env.windX || 0;
-  if (raining && fx.glassDrops && closed > 0.02) {
-    let n = (storm ? T.spawnStorm : T.spawnRain) * dt * (1 - beads.length / (T.maxBeads * 1.1));
+  if (raining && fx.glassDrops) {
+    let n = (storm ? T.spawnStorm : T.spawnRain) * (2 * exposed / w) * dt * (1 - beads.length / (T.maxBeads * 1.1));
     while (n > 0) {
       if (Math.random() < n) {
         const big = Math.random() < 0.08;
-        addBead(rnd(4, w - 4), rnd(2, h - 4), big ? rnd(3, 4.4) : rnd(1.2, 2.6), w, h);
+        const distance = rnd(4, exposed - 4);
+        addBead(w / 2 + (Math.random() < 0.5 ? -distance : distance), rnd(2, h - 4), big ? rnd(3, 4.4) : rnd(1.2, 2.6), w);
       }
       n -= 1;
     }
@@ -86,7 +91,7 @@ function update(dt, w, h) {
       const b = beads[i];
       if (b.r > T.runAt && Math.random() < dt * 0.5) {
         beads.splice(i, 1); _dirty = true;
-        runners.push({ x: b.x, y: b.y, r: b.r, v: 0, hold: 0, wob: Math.random() * 6, lastTrail: b.y });
+        runners.push({ x: b.x, y: b.y, r: b.r, v: 0, hold: 0, wob: Math.random() * 6, left: b.x < w / 2, lastTrail: b.y });
         if (runners.length >= T.maxRunners) break;
       }
     }
@@ -98,6 +103,7 @@ function update(dt, w, h) {
     d.v = Math.min(vmax, d.v + dt * 90);
     d.y += d.v * dt;
     d.x += (Math.sin(d.y * 0.11 + d.wob) * 0.35 + wind * 6) * d.v * dt * 0.08;
+    d.x = d.left ? Math.min(w / 2 - 1, d.x) : Math.max(w / 2 + 1, d.x);
     if (Math.random() < dt * 0.5) { d.hold = rnd(0.15, 1.1); d.v = 0; }
     // leave a trail and lose a little water
     if (d.y - d.lastTrail > rnd(4, 9)) {
@@ -109,7 +115,7 @@ function update(dt, w, h) {
     // pick up beads in the way
     for (let k = beads.length - 1; k >= 0; k--) {
       const b = beads[k];
-      if (b.y > d.y && b.y - d.y < d.r * 2 && Math.abs(b.x - d.x) < d.r + b.r) {
+      if ((b.x < w / 2) === d.left && b.y > d.y && b.y - d.y < d.r * 2 && Math.abs(b.x - d.x) < d.r + b.r) {
         d.r = Math.min(6.5, Math.sqrt(d.r * d.r + b.r * b.r));
         beads.splice(k, 1); _dirty = true;
       }
@@ -121,14 +127,16 @@ function update(dt, w, h) {
 }
 
 // One bead with its refraction: the view behind, flipped and squeezed in
-function drawBead(g, snap, sk, bx, by, r, alpha) {
+function drawBead(g, snap, sk, bx, by, r, alpha, off, originX, originY) {
+  // Water travels with the pane. The city sampled through it stays put.
+  const sampleX = bx + off;
   if (r > 1.5 && snap) {
     const sr = r * 3.4;
     g.save();
     g.globalAlpha = 0.9 * alpha;
     g.beginPath(); g.ellipse(bx, by, r, r * 1.12, 0, 0, Math.PI * 2); g.clip();
     g.translate(bx, by); g.scale(1, -1);
-    g.drawImage(snap, (bx - sr) * sk, (by - sr) * sk, sr * 2 * sk, sr * 2 * sk, -r, -r * 1.12, r * 2, r * 2.24);
+    g.drawImage(snap, (sampleX - sr) * sk, (by - sr) * sk, sr * 2 * sk, sr * 2 * sk, -r, -r * 1.12, r * 2, r * 2.24);
     g.restore();
   }
   // a darker lower rim (the bead's edge bends light away) and a bright
@@ -141,12 +149,24 @@ function drawBead(g, snap, sk, bx, by, r, alpha) {
   g.lineWidth = Math.min(0.7, r * 0.3);
   g.beginPath(); g.ellipse(bx, by, r, r * 1.12, 0, 1.1 * Math.PI, 1.9 * Math.PI); g.stroke();
   g.fillStyle = 'rgba(240,244,255,0.75)';
+  // A local glint, sampled from the screen lights without reading canvas pixels.
+  if (r > 1.8) {
+    for (const light of billboardLight) {
+      const dx = sampleX + originX - light.x, dy = by + originY - light.y;
+      const a = light.level * (1 - dx * dx / 6400 - dy * dy / 3600);
+      if (a > 0.04) {
+        g.fillStyle = 'rgb(' + light.r + ',' + light.g + ',' + light.b + ')';
+        g.globalAlpha = alpha * Math.min(1, 0.55 + a);
+        break;
+      }
+    }
+  }
   const gs = Math.max(0.6, r * 0.42);
   g.fillRect(bx - r * 0.45, by - r * 0.62, gs, gs);
   g.globalAlpha = 1;
 }
 
-function rebuildLayer(scale, w, h) {
+function rebuildLayer(scale, w, h, slide, x, y) {
   const t0 = performance.now();
   const W = Math.max(1, Math.ceil(w * scale)), H = Math.max(1, Math.ceil(h * scale));
   if (!_layer) _layer = document.createElement('canvas');
@@ -156,7 +176,10 @@ function rebuildLayer(scale, w, h) {
   g.clearRect(0, 0, W, H);
   g.setTransform(scale, 0, 0, scale, 0, 0);
   const sk = _snap ? _snap.width / w : 0;
-  for (const b of beads) drawBead(g, _snap, sk, b.x, b.y, b.r, 1);
+  for (const b of beads) {
+    const off = b.x < w / 2 ? -slide : slide;
+    drawBead(g, _snap, sk, b.x, b.y, b.r, 1, off, x, y);
+  }
   _layerScale = scale;
   _dirty = false;
   glassStats.layerMs = +(performance.now() - t0).toFixed(2);
@@ -205,7 +228,7 @@ export function drawGlass(cx, x, y, w, h, dt) {
   update(dt, w, h);
   const open = state.winAnim || 0;
   const ease = open * open * (3 - 2 * open);
-  const slide = ease * (w * 0.5) * 0.82;
+  const slide = paneTravel(open, w);
   const m = cx.getTransform();
   const scale = m.a;
 
@@ -226,10 +249,13 @@ export function drawGlass(cx, x, y, w, h, dt) {
       g.drawImage(src, sx, sy, Math.min(sw, src.width - sx), Math.min(sh, src.height - sy), 0, 0, W, H);
       g.globalCompositeOperation = 'source-over';
     }
-    rebuildLayer(scale, w, h);
+    rebuildLayer(scale, w, h, slide, x, y);
   }
 
-  _condLevel += ((fx.condensation ? condTarget() : 0) - _condLevel) * Math.min(1, dt / 40);
+  // Ventilation clears the glass faster than moisture builds back up.
+  const target = fx.condensation ? condTarget() * (1 - 0.85 * ease) : 0;
+  const seconds = fx.condensation ? 40 - 32 * ease : 0.35;
+  _condLevel += (target - _condLevel) * (1 - Math.exp(-dt / seconds));
   const tp = timeProfile();
   const dark = Math.max(0, 1 - tp.day - tp.sunset * 0.5);
 
@@ -263,7 +289,7 @@ export function drawGlass(cx, x, y, w, h, dt) {
     for (const d of runners) {
       const onSide = d.x < w / 2 ? 0 : 1;
       if (onSide !== side) continue;
-      drawBead(cx, _snap, sk, d.x, d.y, d.r, fade);
+      drawBead(cx, _snap, sk, d.x, d.y, d.r, fade, off, x, y);
     }
     cx.restore();
   }
