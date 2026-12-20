@@ -8,6 +8,8 @@ import { paneTravel } from '../scene/weather-motion.js';
 const FX_KEY = 'hush.fx.v1';
 
 export const FX_LIST = [
+  ['lowPower','LOW POWER'],
+  ['dimIdle','DIM WHEN IDLE'],
   ['lightningRoom', 'LIGHTNING IN ROOM'],
   ['glassDrops', 'RAIN ON GLASS'],
   ['flyingCars', 'FLYING CARS'],
@@ -45,7 +47,7 @@ export const FX_LIST = [
   ['objectSounds', 'OBJECT SOUNDS'],
 ];
 
-export const fxSettings = Object.fromEntries(FX_LIST.map(([k]) => [k, true]));
+export const fxSettings = Object.fromEntries(FX_LIST.map(([k]) => [k, !['lowPower','dimIdle'].includes(k)]));
 try {
   const saved = JSON.parse(localStorage.getItem(FX_KEY) || '{}');
   for (const k of Object.keys(fxSettings)) if (typeof saved[k] === 'boolean') fxSettings[k] = saved[k];

@@ -391,6 +391,7 @@ const UI = createUi();
 // v3.1: frame cap chips in the bottom-left quality menu (choice is remembered)
 const fpsChips = Array.from(document.querySelectorAll('[data-fps]'));
 fpsChips.forEach((el) => el.addEventListener('click', () => {
+  setFx("lowPower",false);
   gfx.fpsCap = Number(el.dataset.fps) === 60 ? 60 : 30;
   try { localStorage.setItem('hush.fpsCap', String(gfx.fpsCap)); } catch {}
   showLabel(`[ ${gfx.fpsCap} FPS ]`, '#b8f3ff', 1);
@@ -422,6 +423,10 @@ window.addEventListener('pagehide',events.persist);
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) events.persist(); });
 events.enabled = fxSettings.rareEvents !== false;
 restoreSettings(state);
+try {
+  const res=localStorage.getItem('hush.resolution');
+  if(['720p','900p','1080p'].includes(res)) gfx.qualityMode=res;
+} catch {}
 
 // apartmentMoments built after cityLayers — see above
 
@@ -881,7 +886,7 @@ function applyAdaptiveQuality(dt) {
   // per-frame work leaves plenty of headroom.
   const frameMs = dt * 1000;
   avgFrameMs = avgFrameMs * 0.92 + frameMs * 0.08;
-  const capMs = 1000 / (gfx.fpsCap || 30);
+  const capMs = 1000 / (fxSettings.lowPower ? 20 : gfx.fpsCap || 30);
 
   if (adaptiveCooldown > 0) {
     adaptiveCooldown -= dt;
@@ -928,7 +933,7 @@ function getAdaptiveIntervals() {
   if (!gfx.adaptiveQuality) return { contact: 1 / 30, heavy: 1 / 30, lens: 1 / 20 };
   // v3.1: judged on measured per-frame work against the frame-cap budget, so a
   // capped 30fps frame rate is not mistaken for a struggling machine.
-  const budget = 1000 / (gfx.fpsCap || 30);
+  const budget = 1000 / (fxSettings.lowPower ? 20 : gfx.fpsCap || 30);
   if (avgWorkMs > budget * 0.90) return { contact: 1 / 14, heavy: 1 / 12, lens: 1 / 10 };
   if (avgWorkMs > budget * 0.70) return { contact: 1 / 20, heavy: 1 / 18, lens: 1 / 14 };
   if (avgWorkMs > budget * 0.55) return { contact: 1 / 24, heavy: 1 / 24, lens: 1 / 18 };
@@ -1067,10 +1072,11 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
+let idleShade=0;
 function render(ts) {
   _rafId = 0;
   if (document.hidden) return; // resumed by visibilitychange
-  const frameInterval = 1000 / (gfx.fpsCap || 30);
+  const frameInterval = 1000 / (fxSettings.lowPower ? 20 : gfx.fpsCap || 30);
   // 1.5ms tolerance so a 60Hz display lands cleanly on every 2nd vsync at 30fps
   if (_lastFrameTs && ts - _lastFrameTs < frameInterval - 1.5) {
     scheduleRender();
@@ -1178,6 +1184,13 @@ function render(ts) {
     if (state.labelHold <= 0) UI.label.classList.remove('show');
   }
 
+  const targetShade=fxSettings.dimIdle && document.body.classList.contains('hush-idle') ? .18 : 0;
+  idleShade+=(targetShade-idleShade)*(1-Math.exp(-dt*(targetShade?.4:3)));
+  if(idleShade>.001){
+    resetCtx();
+    cx.fillStyle='rgba(0,0,0,'+idleShade+')';
+    cx.fillRect(0,0,RW,RH);
+  }
   endSupersampledRender(ssInfo);
   if (cityDiag.directTest) drawCityDirect();
   _lastWorkMs = performance.now() - _workStart;
@@ -1236,7 +1249,7 @@ function updateUiState() {
   settingsMenu?.sync();
   UI.adaptiveToggle.classList.toggle('on', gfx.adaptiveQuality);
   UI.resChips.forEach((el) => el.classList.toggle('on', el.dataset.res === gfx.qualityMode));
-  fpsChips.forEach((el) => el.classList.toggle('on', Number(el.dataset.fps) === gfx.fpsCap));
+  fpsChips.forEach((el) => el.classList.toggle('on', !fxSettings.lowPower && Number(el.dataset.fps) === gfx.fpsCap));
 
   // Anime video — play only when TV is on and anime channel is active
   const shouldPlay = state.tvOn && state.tvCh === 1;
@@ -1461,6 +1474,7 @@ state.toggleAdaptiveQuality = () => {
 state.setQualityMode = (mode) => {
   if (!mode) return;
   if (!['720p', '900p', '1080p'].includes(mode)) return;
+  try {localStorage.setItem('hush.resolution',mode);} catch {}
   gfx.qualityMode = mode;
   gfx.renderScale = getRenderScale();
   showLabel(`[ ${mode.toUpperCase()} ]`, '#ffffa8', 1.1);

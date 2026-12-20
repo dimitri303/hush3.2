@@ -213,6 +213,33 @@ await check('Traffic plays without a room oscillator and the train loop stops on
   await context.close();
 });
 
+await check('Harper Vale: saved display options and premiere opt-out', async () => {
+  const { page, context, errors } = await openPage();
+  const initial = await page.evaluate(() => {
+    const click = s => document.querySelector(s).click();
+    click('[data-fx="lowPower"]');
+    click('[data-fx="dimIdle"]');
+    click('[data-time="night"]');
+    click('[data-tvch="0"]');
+    return JSON.parse(localStorage.getItem('hush.fx.v1')).lowPower;
+  });
+  assert.equal(initial,true);
+  await page.reload();
+  await page.waitForSelector('#init.hide', {state:'attached',timeout:60000});
+  const saved = await page.evaluate(() => {
+    const { state, events } = window.__hush;
+    events.start('premiere',{force:true}).t=18;
+    return [state.tvCh,state.timeMode,...['lowPower','dimIdle'].map(k =>
+      document.querySelector('[data-fx="'+k+'"]').classList.contains('on'))];
+  });
+  assert.deepEqual(saved,[0,'night',true,true]);
+  await page.waitForFunction(()=>window.__hush.broadcast.tv===7);
+  await page.$eval('[data-fx="premiere"]',el=>el.click());
+  await page.waitForFunction(()=>!window.__hush.broadcast.premiere);
+  assert.deepEqual(errors,[]);
+  await context.close();
+});
+
 await browser.close();
 stopServer();
 for (const r of results) console.log(r.join(' · '));

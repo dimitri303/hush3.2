@@ -38,7 +38,21 @@ export function createMenu({ state, UI, updateUiState, showLabel, onAudioInterac
   // Remember the on-screen clock choice
   try { if (localStorage.getItem(CLOCK_KEY) === '1' && UI.clock) UI.clock.style.display = ''; } catch {}
 
+  const live = () => state.weatherLive && !state.timeCycle && state.timeMode==='auto'
+    && fxSettings.cityRoutine && fxSettings.rareEvents;
   const actions = {
+    world: () => {
+      const enable=!live();
+      state.timeCycle=false;
+      state.timeMode=enable ? 'auto' : state.currentMinutes<360 || state.currentMinutes>=1200 ? 'night'
+        : state.currentMinutes>=1020 ? 'sunset' : 'day';
+      state.weatherLive=enable;
+      try { localStorage.setItem('hush.weatherLive',enable?'1':'0'); } catch {}
+      setFx('cityRoutine',enable);
+      setFx('rareEvents',enable);
+      if(enable) refreshLiveWeather?.();
+      showLabel(enable?'[ LIVE WORLD · LONDON ]':'[ MANUAL WORLD ]','#c7f0ff');
+    },
     'weather-live': () => {
       onAudioInteract?.();
       state.weatherLive = !state.weatherLive;
@@ -131,6 +145,7 @@ export function createMenu({ state, UI, updateUiState, showLabel, onAudioInterac
 
   function sync() {
     const on = (sel, v) => menu.querySelector(sel)?.classList.toggle('on', !!v);
+    on('[data-action="world"]',live());
     on('[data-action="weather-live"]', state.weatherLive);
     on('[data-action="weather-clear"]', !state.weatherLive && !Object.values(state.weather).some(Boolean));
     on('[data-action="lamp"]', state.lampOn);
