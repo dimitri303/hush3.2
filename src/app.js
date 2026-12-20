@@ -391,6 +391,7 @@ const UI = createUi();
 // v3.1: frame cap chips in the bottom-left quality menu (choice is remembered)
 const fpsChips = Array.from(document.querySelectorAll('[data-fps]'));
 fpsChips.forEach((el) => el.addEventListener('click', () => {
+  setFx("lowPower",false);
   gfx.fpsCap = Number(el.dataset.fps) === 60 ? 60 : 30;
   try { localStorage.setItem('hush.fpsCap', String(gfx.fpsCap)); } catch {}
   showLabel(`[ ${gfx.fpsCap} FPS ]`, '#b8f3ff', 1);
@@ -413,9 +414,19 @@ const env = createEnvironment({
   seed: (Date.now() / 1000) | 0,
   onThunder: ({ delay, near }) => triggerThunder({ delay, near, windowOpen: state.winAnim > 0.5 }),
 });
-const events = createEventScheduler({ rng: env.rng });
+import { distantPop } from './audio/engine.js';
+import { tune, premiereAt, broadcast } from './scene/media.js';
+let cityStorage;
+try { cityStorage=localStorage; } catch {}
+const events = createEventScheduler({ rng: env.rng, storage:cityStorage });
+window.addEventListener('pagehide',events.persist);
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) events.persist(); });
 events.enabled = fxSettings.rareEvents !== false;
 restoreSettings(state);
+try {
+  const res=localStorage.getItem('hush.resolution');
+  if(['720p','900p','1080p'].includes(res)) gfx.qualityMode=res;
+} catch {}
 
 // apartmentMoments built after cityLayers — see above
 
@@ -626,9 +637,21 @@ function updateEnvironment(dt) {
   events.enabled = fxSettings.rareEvents && !envDebug.eventsPaused;
   const w = state.weather;
   events.update(dt, {
+    fx:fxSettings, hour, reduced:env.reduced,
     night, clear: !w.rain && !w.snow && !w.thunderstorm, raining: !!w.rain, storm: !!w.thunderstorm,
     trainsRunning: fxSettings.trains && env.routine.trains > 0.1,
   });
+  broadcast.ident = fxSettings.idents && fxSettings.broadcasts && fxSettings.campaigns;
+  const fireworks=events.get('fireworks');
+  if(fireworks && fxSettings.rareEvents && fxSettings.fireworks && !env.reduced){
+    const burst=Math.floor((fireworks.t-2.3)/4);
+    if(burst>=0 && burst<5 && fireworks.heard!==burst){
+      fireworks.heard=burst;
+      distantPop(state.winAnim);
+    }
+  }
+  tune(env.time, fxSettings.broadcasts && fxSettings.campaigns);
+  premiereAt(events.get("premiere"),fxSettings,env.reduced);
   // A train held at a signal: the next train in view stops short of the middle
   const hold = events.get('trainHold');
   if (hold && !hold.used) {
@@ -863,7 +886,7 @@ function applyAdaptiveQuality(dt) {
   // per-frame work leaves plenty of headroom.
   const frameMs = dt * 1000;
   avgFrameMs = avgFrameMs * 0.92 + frameMs * 0.08;
-  const capMs = 1000 / (gfx.fpsCap || 30);
+  const capMs = 1000 / (fxSettings.lowPower ? 20 : gfx.fpsCap || 30);
 
   if (adaptiveCooldown > 0) {
     adaptiveCooldown -= dt;
@@ -879,7 +902,7 @@ function applyAdaptiveQuality(dt) {
   if (avgFrameMs > lowThresholdMs) {
     lowFpsStreak += 1;
     highFpsStreak = 0;
-  } else if (avgWorkMs < highThresholdMs) {
+  } else if (!fxSettings.lowPower && avgWorkMs < highThresholdMs) {
     highFpsStreak += 1;
     lowFpsStreak = 0;
   } else {
@@ -910,7 +933,7 @@ function getAdaptiveIntervals() {
   if (!gfx.adaptiveQuality) return { contact: 1 / 30, heavy: 1 / 30, lens: 1 / 20 };
   // v3.1: judged on measured per-frame work against the frame-cap budget, so a
   // capped 30fps frame rate is not mistaken for a struggling machine.
-  const budget = 1000 / (gfx.fpsCap || 30);
+  const budget = 1000 / (fxSettings.lowPower ? 20 : gfx.fpsCap || 30);
   if (avgWorkMs > budget * 0.90) return { contact: 1 / 14, heavy: 1 / 12, lens: 1 / 10 };
   if (avgWorkMs > budget * 0.70) return { contact: 1 / 20, heavy: 1 / 18, lens: 1 / 14 };
   if (avgWorkMs > budget * 0.55) return { contact: 1 / 24, heavy: 1 / 24, lens: 1 / 18 };
@@ -993,6 +1016,7 @@ function updateParticles(dt) {
     const slope = rainSlope(windX, state.t);
     const aspect = layout.win.w / layout.win.h;
     for (const layer of rainLayers) {
+      if (fxSettings.lowPower && layer===rainLayers[1]) continue;
       for (const d of layer) advanceRain(d, dt, slope, aspect, state.weather.thunderstorm);
     }
   }
@@ -1000,6 +1024,7 @@ function updateParticles(dt) {
   // Snow layers — gentle layered drift
   if (state.weather.snow) {
     snowFlakes.forEach((layer, li) => {
+      if (fxSettings.lowPower && li===1) return;
       const speedMul = [0.55, 0.75, 1.0][li];
       layer.forEach(f => {
         f.y += f.vy * dt * speedMul;
@@ -1049,10 +1074,11 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
+let idleShade=0;
 function render(ts) {
   _rafId = 0;
   if (document.hidden) return; // resumed by visibilitychange
-  const frameInterval = 1000 / (gfx.fpsCap || 30);
+  const frameInterval = 1000 / (fxSettings.lowPower ? 20 : gfx.fpsCap || 30);
   // 1.5ms tolerance so a 60Hz display lands cleanly on every 2nd vsync at 30fps
   if (_lastFrameTs && ts - _lastFrameTs < frameInterval - 1.5) {
     scheduleRender();
@@ -1062,7 +1088,8 @@ function render(ts) {
   const _workStart = performance.now();
   frameCount += 1;
 
-  const dt = state.lastTs ? Math.min(0.05, (ts - state.lastTs) / 1000) : 0.016;
+  const frameSeconds = state.lastTs ? (ts - state.lastTs) / 1000 : 0.016;
+  const dt = Math.min(0.05, frameSeconds);
   state.lastTs = ts;
   state.t = ts / 1000;
   state.dt = dt;
@@ -1073,7 +1100,8 @@ function render(ts) {
   updateMicroMotion(dt);
   _speakerEnergy = readSpeakerEnergy(getMusicAnalyser(), state.musicOn);
   if (themeTransition.active) themeTransition.t += dt;
-  applyAdaptiveQuality(dt);
+  // Animation steps are clamped. The 20 fps budget needs actual frame intervals.
+  applyAdaptiveQuality(Math.min(.25, frameSeconds));
   if (cameraTransitionTimer > 0) {
     cameraTransitionTimer = Math.max(0, cameraTransitionTimer - dt);
     gfx.transitioning = cameraTransitionTimer > 0;
@@ -1160,6 +1188,13 @@ function render(ts) {
     if (state.labelHold <= 0) UI.label.classList.remove('show');
   }
 
+  const targetShade=fxSettings.dimIdle && document.body.classList.contains('hush-idle') ? .18 : 0;
+  idleShade+=(targetShade-idleShade)*(1-Math.exp(-dt*(targetShade?.4:3)));
+  if(idleShade>.001){
+    resetCtx();
+    cx.fillStyle='rgba(0,0,0,'+idleShade+')';
+    cx.fillRect(0,0,RW,RH);
+  }
   endSupersampledRender(ssInfo);
   if (cityDiag.directTest) drawCityDirect();
   _lastWorkMs = performance.now() - _workStart;
@@ -1218,7 +1253,7 @@ function updateUiState() {
   settingsMenu?.sync();
   UI.adaptiveToggle.classList.toggle('on', gfx.adaptiveQuality);
   UI.resChips.forEach((el) => el.classList.toggle('on', el.dataset.res === gfx.qualityMode));
-  fpsChips.forEach((el) => el.classList.toggle('on', Number(el.dataset.fps) === gfx.fpsCap));
+  fpsChips.forEach((el) => el.classList.toggle('on', !fxSettings.lowPower && Number(el.dataset.fps) === gfx.fpsCap));
 
   // Anime video — play only when TV is on and anime channel is active
   const shouldPlay = state.tvOn && state.tvCh === 1;
@@ -1443,6 +1478,7 @@ state.toggleAdaptiveQuality = () => {
 state.setQualityMode = (mode) => {
   if (!mode) return;
   if (!['720p', '900p', '1080p'].includes(mode)) return;
+  try {localStorage.setItem('hush.resolution',mode);} catch {}
   gfx.qualityMode = mode;
   gfx.renderScale = getRenderScale();
   showLabel(`[ ${mode.toUpperCase()} ]`, '#ffffa8', 1.1);
@@ -1641,7 +1677,7 @@ window.addEventListener('keydown', (e) => {
 // Measurement hook for the browser perf script (scripts/perf.mjs): render work
 // per frame is only recorded while _probe.on is set, so normal use pays nothing.
 const _probe = { on: false, work: [] };
-window.__hush = { state, gfx, updateUiState, probe: _probe, env, events, envDebug, glassDebug, glassStats, envAudioDebug, audio: getAudioBuses };
+window.__hush = { broadcast, state, gfx, updateUiState, probe: _probe, env, events, envDebug, glassDebug, glassStats, envAudioDebug, audio: getAudioBuses };
 
 // snow + rain seeded at module level
 loadAssets(UI);

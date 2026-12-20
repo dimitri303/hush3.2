@@ -4,6 +4,9 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Hush OS</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./hush-192.png">
+<meta name="theme-color" content="#100c17">
 <style>
   :root{
     --bg:#07060b;
@@ -231,13 +234,14 @@
   <div id="hud">
     <div id="label"></div>
     <div id="back">◀ BACK</div>
-    <button type="button" id="wm" title="Settings (M)" aria-haspopup="dialog" aria-controls="wmUi" aria-expanded="false">HUSH OS 3.2</button>
+    <button type="button" id="wm" title="Settings (M)" aria-haspopup="dialog" aria-controls="wmUi" aria-expanded="false">HUSH OS 3.3</button>
     <div id="wmUi" role="dialog" aria-label="Hush settings" inert>
       <div class="mhead"><span>SETTINGS</span><button type="button" class="mclose" id="menuClose" title="Close (Esc)" aria-label="Close settings">✕</button></div>
 
       <div class="msec">
         <div class="mlbl">TIME</div>
         <div class="frow">
+          <button type="button" class="mchip" data-action="world" title="London time, weather, routines and events">LIVE WORLD</button>
           <button type="button" class="mchip" data-time="auto">REAL TIME</button>
           <button type="button" class="mchip" data-time="day">DAY</button>
           <button type="button" class="mchip" data-time="sunset">SUNSET</button>
@@ -300,6 +304,13 @@
           <button type="button" class="mchip" data-fx="neonSpill">NEON ON ROOM</button>
           <button type="button" class="mchip" data-fx="glassReflect">ROOM IN GLASS</button>
           <button type="button" class="mchip" data-fx="condensation">CONDENSATION</button>
+          <button type="button" class="mchip" data-fx="broadcasts">CITY BROADCASTS</button>
+          <button type="button" class="mchip" data-fx="idents">RADIO IDENTS</button>
+          <button type="button" class="mchip" data-fx="airship">AIRSHIP</button>
+          <button type="button" class="mchip" data-fx="fireworks">FIREWORKS</button>
+          <button type="button" class="mchip" data-fx="response">STREET BEACONS</button>
+          <button type="button" class="mchip" data-fx="premiere">MIDNIGHT PREMIERE</button>
+          <button type="button" class="mchip" data-fx="harbourMist">HARBOUR MIST</button>
           <button type="button" class="mchip" data-fx="rareEvents">RARE EVENTS</button>
           <button type="button" class="mchip" data-fx="roomSounds">SILL DRIPS</button>
           <button type="button" class="mchip" data-fx="objectSounds">OBJECT SOUNDS</button>
@@ -317,6 +328,10 @@
 
       <div class="msec">
         <div class="mlbl">DISPLAY</div>
+        <div class="frow">
+          <button type="button" class="mchip" data-fx="lowPower">LOW POWER · 20 FPS</button>
+          <button type="button" class="mchip" data-fx="dimIdle">DIM WHEN IDLE</button>
+        </div>
         <div class="frow">
           <button type="button" class="mchip on" id="adaptiveToggle">AUTO</button>
           <button type="button" class="mchip" data-res="720p">720p</button>

@@ -62,3 +62,28 @@ test('long events cannot bypass the six-minute gap between starts', () => {
     }
   }
 });
+
+test('airship cooldown survives reload and forced previews leave no history',()=>{
+  let value;
+  const storage={setItem:(_,s)=>{value=s},getItem:()=>value};
+  const a=createEventScheduler({storage});
+  a.start('airship');
+  a.update(120,night);
+  a.start('fireworks',{force:true});
+  a.persist();
+  const b=createEventScheduler({storage});
+  assert.equal(b.cooldownUntil.airship,7080);
+  assert.equal(b.cooldownUntil.fireworks,0);
+});
+
+test('major starts are exclusive and the visible-time checkpoint survives abrupt exits',()=>{
+  let value;
+  const storage={setItem:(_,s)=>{value=s},getItem:()=>value};
+  const scheduler=createEventScheduler({storage});
+  scheduler.start('airship');
+  assert.equal(scheduler.start('fireworks'),null);
+  scheduler.update(60,night);
+  const restored=createEventScheduler({storage});
+  assert.equal(restored.cooldownUntil.airship,7140);
+  assert.equal(restored.start('airship'),null);
+});

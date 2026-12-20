@@ -299,6 +299,7 @@ function _makeRadioEl(withCors) {
   if (withCors) el.crossOrigin = 'anonymous';
   el.addEventListener('playing', () => {
     if (el !== _radioEl) return;
+    if (!_stationOk) stationSignature();
     _stationOk = true;
     // Route through Web Audio only once the stream has proved it allows CORS;
     // routing a stream that then fails CORS would leave the radio silent.
@@ -730,4 +731,35 @@ export function updateEnvironmentAudio(env, state) {
   }
   if (_city) _trains(env, open);
   _objectSounds(state);
+}
+
+// Short station signatures only at tune-in. No scheduled interruptions.
+import { broadcast } from '../scene/media.js';
+function stationSignature() {
+  if (!musicBus || actx?.state !== 'running' || !broadcast.ident) return;
+  const root = [196,220,247,165,185,147,147,147,165,165][broadcast.brand];
+  for (const [i, ratio] of [1,1.5,2].entries()) {
+    const source = actx.createOscillator(), gain = actx.createGain();
+    const t = actx.currentTime+i*.17;
+    source.frequency.value=root*ratio;
+    gain.gain.setValueAtTime(0,t);
+    gain.gain.linearRampToValueAtTime(.027,t+.035);
+    gain.gain.exponentialRampToValueAtTime(.0001,t+.64);
+    source.connect(gain).connect(musicBus);
+    source.start(t);
+    source.stop(t+.65);
+  }
+}
+
+export function distantPop(open) {
+  if (!actx || actx.state!=='running') return;
+  const src=actx.createBufferSource(), filter=actx.createBiquadFilter(), gain=actx.createGain();
+  const t=actx.currentTime;
+  src.buffer=_noise();
+  filter.frequency.value=155+open*115;
+  gain.gain.setValueAtTime(.055+.05*open,t);
+  gain.gain.exponentialRampToValueAtTime(.0001,t+.87);
+  src.connect(filter).connect(gain).connect(cityBus);
+  src.start(t);
+  src.stop(t+.9);
 }

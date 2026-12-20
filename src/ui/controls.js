@@ -123,6 +123,7 @@ export function setupUiControls(deps) {
       showLabel(`[ ${getRadioStationName?.(state).toUpperCase()} ]`, '#ffd8ff');
     } else {
       state.musicTrack = (state.musicTrack + tracks.length + dir) % tracks.length;
+      updateUiState();
     }
     state.holoPulse = 1;
   };

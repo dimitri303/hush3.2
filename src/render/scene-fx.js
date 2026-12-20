@@ -8,6 +8,8 @@ import { paneTravel } from '../scene/weather-motion.js';
 const FX_KEY = 'hush.fx.v1';
 
 export const FX_LIST = [
+  ['lowPower','LOW POWER'],
+  ['dimIdle','DIM WHEN IDLE'],
   ['lightningRoom', 'LIGHTNING IN ROOM'],
   ['glassDrops', 'RAIN ON GLASS'],
   ['flyingCars', 'FLYING CARS'],
@@ -33,12 +35,19 @@ export const FX_LIST = [
   ['neonSpill', 'NEON ON ROOM'],
   ['glassReflect', 'ROOM IN GLASS'],
   ['condensation', 'CONDENSATION'],
+  ['broadcasts', 'CITY BROADCASTS'],
+  ['idents', 'RADIO IDENTS'],
+  ['airship', 'AIRSHIP'],
+  ['fireworks', 'FIREWORKS'],
+  ['response', 'STREET BEACONS'],
+  ['premiere', 'MIDNIGHT PREMIERE'],
+  ['harbourMist', 'HARBOUR MIST'],
   ['rareEvents', 'RARE EVENTS'],
   ['roomSounds', 'SILL DRIPS'],
   ['objectSounds', 'OBJECT SOUNDS'],
 ];
 
-export const fxSettings = Object.fromEntries(FX_LIST.map(([k]) => [k, true]));
+export const fxSettings = Object.fromEntries(FX_LIST.map(([k]) => [k, !['lowPower','dimIdle'].includes(k)]));
 try {
   const saved = JSON.parse(localStorage.getItem(FX_KEY) || '{}');
   for (const k of Object.keys(fxSettings)) if (typeof saved[k] === 'boolean') fxSettings[k] = saved[k];
@@ -102,10 +111,19 @@ const beams = [
   { bx: 0.22, base: -0.25, swing: 0.38, rate: 0.050, ph: 0.0, len: 1.25 },
   { bx: 0.71, base: 0.18, swing: 0.32, rate: 0.037, ph: 2.1, len: 1.10 },
 ];
+import { broadcast } from '../scene/media.js';
+import { skyTraffic, harbourMist } from './skyline.js';
+import { eventEnvelope as heroLevel } from '../scene/events.js';
+export function drawNearMist(cx,x,y,w,h){
+  harbourMist(cx,x,y,w,h,true,env,fxSettings);
+}
 export function drawSearchlights(cx, x, y, w, h) {
-  if (!fxSettings.searchlights) return;
+  harbourMist(cx,x,y,w,h,false,env,fxSettings);
+  skyTraffic(cx,x,y,w,h,events,fxSettings,env);
+  const sweep=events.get('beams');
+  if (!fxSettings.rareEvents || !fxSettings.searchlights || !sweep || env.reduced) return;
   const tp = timeProfile();
-  const a = 0.14 * (tp.night + tp.sunset * 0.4) * (state.weather.snow || state.weather.rain ? 1.35 : 1);
+  const a = heroLevel(sweep,8,10)*0.21 * (tp.night + tp.sunset * 0.4) * (state.weather.snow || state.weather.rain ? 1.35 : 1);
   if (a < 0.004) return;
   cx.save();
   cx.globalCompositeOperation = 'lighter';
@@ -468,6 +486,28 @@ let _season = seasonColour(), _seasonCheck = 0;
 export function drawRoomFx(cx, RW, RH, dt) {
   const win = layout.win;
 
+  const premiere=broadcast.premiere;
+  const ship=premiere || events.get('airship');
+  if(ship && fxSettings.rareEvents && fxSettings.airship && fxSettings.neonSpill && !env.reduced){
+    const u=premiere ? (ship.t-45)/110 : ship.t/ship.dur;
+    const x=win.x+win.w*(1.11-1.22*u);
+    const a=Math.max(0,Math.sin(Math.PI*u))*env.night;
+    cx.save();
+    cx.globalCompositeOperation='screen';
+    pool(cx,x,666,244,22,premiere?'#d94765':'#ffc786',a*.16);
+    pool(cx,x,810,280,52,'#ffa969',a*.046);
+    cx.restore();
+  }
+  const response=events.get('response');
+  if(response && fxSettings.response && fxSettings.rareEvents && !env.reduced){
+    const x=win.x+win.w*(.33+.34*response.t/response.dur);
+    const level=heroLevel(response,4,5)*(.5+.5*Math.sin(response.t*4));
+    cx.save();
+    cx.globalCompositeOperation='screen';
+    pool(cx,x,win.y+win.h-34,96,32,'#649fff',level*.24);
+    pool(cx,x,win.y+win.h+12,131,9,'#74bcff',level*.11);
+    cx.restore();
+  }
   // Lamp light shafts with drifting dust
   const lampLv = state.lampGlow ?? (state.lampOn ? 1 : 0);
   if (fxSettings.lampShafts && lampLv > 0.01) {

@@ -318,6 +318,7 @@ export function drawRecordPlayer() {
   cx.restore();
 }
 
+import { commercial } from './broadcast.js';
 export function drawTV() {
   const s = layout.screen;
 
@@ -329,6 +330,7 @@ export function drawTV() {
   rr(cx, s.x, s.y, s.w, s.h, 4);
   cx.clip();
   drawTvScreenContent(s.x, s.y, s.w, s.h);
+  if (state.tvOn && state.tvCh===0) commercial(cx,s.x,s.y,s.w,s.h);
   drawCrtSwitch(s.x, s.y, s.w, s.h);
   cx.restore();
 

@@ -1,10 +1,12 @@
-# Hush OS 3.2
+# Hush OS 3.3
 
 An ambient room for a second monitor: a quiet apartment above a neon city, drawn entirely with Canvas 2D. The light follows the real London day, the weather on the window can follow the real London weather, and the room reacts to it.
 
 **Live:** https://dimitri303.github.io/hush3.2/
 
 ## Using it
+
+Select Ambient on the TV to see Harper Vale. Live World follows London time and weather. Low Power caps rendering at 20 fps. [Release notes and preview instructions](docs/3.3.md).
 
 Click things in the room to use them:
 

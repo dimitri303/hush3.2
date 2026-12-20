@@ -9,14 +9,7 @@ export function districtAt(x, y) {
 
 // The six tiles of campaigns.webp, in reading order. Negative IDs are the
 // original painted screen and a powered-down screen, respectively.
-export const brands = [
-  { name: 'Yoru', rgb: [242, 144, 66] },
-  { name: 'Relay', rgb: [97, 182, 236] },
-  { name: 'Kasane', rgb: [243, 158, 120] },
-  { name: 'Side B', rgb: [230, 75, 70] },
-  { name: 'East Yard', rgb: [110, 203, 175] },
-  { name: 'Ito', rgb: [187, 185, 204] },
-];
+export { campaigns as brands } from './media.js';
 export const ORIGINAL = -1, DARK = -2;
 const slots = [157, 229, 131, 193];
 export function campaignAt(screen, hour, seconds) {

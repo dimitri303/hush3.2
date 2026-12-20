@@ -11,7 +11,7 @@ import { drawMoonPathDebug, getMoonPos, moonFxSettings } from './moon-fx.js';
 import { RH, RW } from '../core/constants.js';
 import { drawGlass } from './glass.js';
 import { drawCityOccupancy, drawTrains, drawStreetTraffic, drawSkyEvents, drawCityEvents } from './city-life.js';
-import { drawSillSplashes, drawTowerBeacons, drawFlyingCars, drawSearchlights, drawVentSteam, drawWindowEndFx, getPhasedMoon } from './scene-fx.js';
+import { fxSettings, drawNearMist, drawSillSplashes, drawTowerBeacons, drawFlyingCars, drawSearchlights, drawVentSteam, drawWindowEndFx, getPhasedMoon } from './scene-fx.js';
 
 let canvas, layout, mixRGB3, rgbaFromRGB, state, timeProfile, visibleCtx;
 export function init(deps) {
@@ -396,6 +396,7 @@ export function drawWindowView(dt) {
   drawCityAsset(x,y,w,h);
   // v3.2: painted windows follow the city's hours (cached overlay), then the trains
   drawCityOccupancy(cx, images.cityNight, dt, nightF);
+  if (!cityDiag.noAtmosphere) drawNearMist(cx,x,y,w,h);
   drawTrains(cx, x, y, w, h, nightF);
   if (!cityDiag.noAtmosphere) { cx.save(); cx.globalAlpha=_atmMult; drawCityTimeAtmosphere(x,y,w,h,horizon); cx.restore(); }
   drawNeonLife(x,y,w,h);
@@ -809,6 +810,7 @@ function drawSnow(x, y, w, h) {
   const glows = [0, 3, 7];
   const sprite = snowSprite();
   snowFlakes.forEach((layer, li) => {
+    if(fxSettings.lowPower && li===1) return;
     cx.save();
     cx.fillStyle   = `rgba(${col},1)`;
     layer.forEach(f => {
@@ -892,6 +894,7 @@ function drawRain(x, y, w, h) {
 
   const nearGrads = new Map(); // v3.1: keyed by rounded drop length, reused via translate
   rainLayers.forEach((layer, li) => {
+    if(fxSettings.lowPower && li===1) return;
     const lineW = li === 0 ? 0.55 : li === 1 ? 0.85 : 1.1;
     // Precompute colour string once per layer to avoid repeated array-to-string coercion
     const colStr = li === 0 ? '170,205,245' : li === 1 ? '190,220,255' : '220,235,255';
