@@ -26,14 +26,13 @@ test('early exit and effect opt-outs',()=>{
   assert.ok(premiereBlock(fx,true));
 });
 
-import { films, programme, score } from '../src/scene/films.js';
+import { films, programme } from '../src/scene/films.js';
 import { artwork } from '../src/scene/media.js';
-test('all six Harper Vale films appear and the original score has a separate credit',()=>{
+test('all six Harper Vale films appear and the premiere shows only film billing',()=>{
   assert.deepEqual(films.map(f=>f.year),[1981,1982,1983,1984,1985,1986]);
   for (const film of films) assert.ok(programme.some(([tile,title])=>tile===film.tile && title===film.title));
-  assert.ok(programme.some(([,title,caption])=>title===score && caption==='ORIGINAL MUSIC'));
-  assert.equal(programme[shotAt(37)][1],score);
-  assert.equal(artwork[8].film.title,'After Hours');
+  assert.equal(programme[shotAt(37)][1],films[4].title);
+  assert.equal(artwork[8].film.title,'Neon Witness');
   assert.equal(artwork[9].film.title,'The Silent City');
   assert.equal(artwork[6].name,'VELA');
 });
