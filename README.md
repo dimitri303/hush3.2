@@ -1,4 +1,4 @@
-# Hush OS 3.3.1
+# Hush OS 3.3.2
 
 An ambient room for a second monitor: a quiet apartment above a neon city, drawn entirely with Canvas 2D. The light follows the real London day, the weather on the window can follow the real London weather, and the room reacts to it.
 
@@ -58,8 +58,13 @@ Wet roads bring out the tyres on the existing traffic recording. Buildings softe
 
 ### Vesper Pictures · Neon Witness
 
-Choose Vesper TV on the CRT or in Settings → Room for a silent 132-second film retrospective starring Harper Vale. The programme includes the Tokyo premiere, an interview portrait, on-set photography and a preview of The Silent City. The hi-fi keeps playing independently. Play Midnight Premiere selects Vesper and returns the camera to the room for a condensed 65-second showing. The TV remains on Vesper when the showing ends. Stop it from either control panel, by powering off the TV or by changing channels. Replay respects reduced motion and the individual city effect switches. A major event already under way must finish first. The natural premiere schedule and cooldown stay independent.
+Choose **Vesper TV** to watch [In Conversation](public/assets/vesper.mp4), a one-minute interview with Harper Vale on the night of the Tokyo premiere. The 1981 studio appearance, 1983 VELA campaign, red carpet and 1986 film preview are short inserts in the same programme. Dialogue uses two synthetic Flite voices (SLT and RMS). The close-ups use stepped mouth poses timed to the speech. The CRT adds its own scanlines and a short Cocoa Cola spot over the end card when both Local Adverts and City Broadcasts are enabled.
 
+Focus the TV to hear the dialogue more clearly. **Interview ↺** starts it again without a city event. **CC** toggles captions. Vesper volume and captions are saved. A restored channel starts muted until you interact with the TV. The soundtrack passes through Master independently of the hi-fi. Changing channels, switching off or hiding the page pauses the tape.
+
+After the interview the silent 132-second film retrospective plays, then the programme repeats. Reduced motion or a video decoding error keeps the stills programme available. **Play Midnight Premiere** starts the tape from the beginning with the existing 65-second city event. Stopping that event leaves Vesper tuned in. The natural premiere schedule and cooldown stay independent.
+
+[Preview the interview on the CRT](docs/interview.jpg)
 
 ### Ambient and Night Drive
 

@@ -26,7 +26,18 @@
   #c{display:block;image-rendering:auto;box-shadow:0 0 0 1px rgba(255,255,255,.04), 0 25px 80px rgba(0,0,0,.5);border-radius:12px}
   #overlay{position:absolute;inset:0;pointer-events:none}
   #hud{position:absolute;inset:0;pointer-events:none;transition:opacity 1.4s ease}
-  #wrap{will-change:transform}
+  #wrap{will-change:transform;overflow:clip}
+  #vesperControls{display:flex;align-items:center;gap:10px;margin-top:9px}
+  #vesperControls input{accent-color:var(--cyan)}
+  #tvCaption:not(:empty){
+  position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);
+  width:max-content;max-width:min(90vw,460px);padding:6px 12px;
+  color:#fff4db;background:#100b17e6;font:14px/1.35 sans-serif;text-align:center;
+  pointer-events:none;
+}
+#tvUi:not(:has([data-tvch="3"].on)) #vesperControls{display:none}
+#vesperControls input{min-width:0;flex:1}
+
   body.hush-idle #hud{opacity:0}
   body.hush-idle, body.hush-idle #c{cursor:none !important}
   body.hush-fullscreen #hud{display:none}
@@ -88,6 +99,14 @@
     #clock{min-width:116px;padding:8px 10px}
     #clock .time{font-size:22px}
     #wm{font-size:11px}
+  }
+  @media (max-height:620px){
+    #tvUi{padding:8px 10px;bottom:-10px}
+    #tvUi .ftitle{display:none}
+    #tvUi .chip,#tvUi .btn{padding:6px 8px;font-size:10px}
+    #tvUi .frow{justify-content:center}
+    #tvUi #tvCaption:not(:empty){bottom:calc(100% + 5px);font-size:12px;padding:4px 8px}
+    #tvUi #vesperControls{margin-top:6px}
   }
   #presenceToast{
     position:fixed;top:20px;left:50%;
@@ -234,7 +253,7 @@
   <div id="hud">
     <div id="label"></div>
     <div id="back">◀ BACK</div>
-    <button type="button" id="wm" title="Settings (M)" aria-haspopup="dialog" aria-controls="wmUi" aria-expanded="false">HUSH OS 3.3.1</button>
+    <button type="button" id="wm" title="Settings (M)" aria-haspopup="dialog" aria-controls="wmUi" aria-expanded="false">HUSH OS 3.3.2</button>
     <div id="wmUi" role="dialog" aria-label="Hush settings" inert>
       <div class="mhead"><span>SETTINGS</span><button type="button" class="mclose" id="menuClose" title="Close (Esc)" aria-label="Close settings">✕</button></div>
 
@@ -324,6 +343,7 @@
       <div class="msec">
         <div class="mlbl">SOUND</div>
         <label class="mslider"><span>MASTER</span><input type="range" min="0" max="150" step="1" data-vol="master"><em></em></label>
+        <label class="mslider"><span>VESPER TV</span><input type="range" min="0" max="150" step="1" data-vol="tv"><em></em></label>
         <label class="mslider"><span>MUSIC</span><input type="range" min="0" max="150" step="1" data-vol="music"><em></em></label>
         <label class="mslider"><span>RAIN &amp; WEATHER</span><input type="range" min="0" max="150" step="1" data-vol="weather"><em></em></label>
         <label class="mslider"><span>CITY</span><input type="range" min="0" max="150" step="1" data-vol="city"><em></em></label>
@@ -369,6 +389,7 @@
         </div>
       </div>
       <div class="fcard" id="tvUi">
+        <div id="tvCaption"></div>
         <div class="ftitle">── TELEVISION ──</div>
         <div class="frow" style="margin-bottom:8px">
           <div class="chip on" data-tvch="0">AMBIENT</div>
@@ -379,6 +400,10 @@
           <button class="chip" type="button" data-tvch="3">VESPER TV</button>
           <button class="chip" type="button" data-replay>PLAY PREMIERE</button>
           <div class="btn amber" id="tvPow">POWER</div>
+        </div>
+        <div class="rvol" id="vesperControls">
+          <button type="button" id="interview" class="chip">INTERVIEW ↺</button><input type="range" aria-label="Vesper TV volume" min="0" max="150" step="1" data-vol="tv">
+          <button type="button" class="chip" id="tvCC" aria-label="Interview captions">CC</button>
         </div>
       </div>
       <div class="fcard" id="winUi">

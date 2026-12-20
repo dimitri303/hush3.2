@@ -7,7 +7,7 @@ import { FX_LIST, fxSettings, setFx } from '../render/scene-fx.js';
 
 const CLOCK_KEY = 'hush.clock.v1';
 
-export function createMenu({ state, UI, updateUiState, showLabel, onAudioInteract, refreshLiveWeather }) {
+export function createMenu({ state, UI, updateUiState, showLabel, onAudioInteract, onVesper, refreshLiveWeather }) {
   const menu = UI.wmUi;
   if (!menu) return { sync() {}, open() {}, close() {}, isOpen: () => false };
 
@@ -75,7 +75,10 @@ export function createMenu({ state, UI, updateUiState, showLabel, onAudioInterac
       state.winOpen = !state.winOpen;
       showLabel(state.winOpen ? '[ WINDOW OPEN ]' : '[ WINDOW CLOSED ]', '#c7f0ff');
     },
-    'tv-off': () => { state.tvOn = !state.tvOn; },
+    'tv-off': () => {
+      if(!state.tvOn && state.tvCh===3) onVesper?.();
+      state.tvOn = !state.tvOn;
+    },
     clock: () => {
       if (!UI.clock) return;
       const show = UI.clock.style.display === 'none';
@@ -99,7 +102,7 @@ export function createMenu({ state, UI, updateUiState, showLabel, onAudioInterac
   }));
 
   // Volume sliders (0–150%, saved by the audio engine)
-  const sliders = [...menu.querySelectorAll('input[data-vol]')];
+  const sliders = [...document.querySelectorAll('input[data-vol]')];
   const readout = (input) => { const em = input.parentElement.querySelector('em'); if (em) em.textContent = `${input.value}%`; };
   function syncSliders() {
     sliders.forEach((input) => { input.value = String(Math.round(getVolume(input.dataset.vol) * 100)); readout(input); });
@@ -107,7 +110,7 @@ export function createMenu({ state, UI, updateUiState, showLabel, onAudioInterac
   sliders.forEach((input) => input.addEventListener('input', () => {
     onAudioInteract?.();
     setVolume(input.dataset.vol, +input.value / 100);
-    readout(input);
+    syncSliders();
   }));
   syncSliders();
 

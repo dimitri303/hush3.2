@@ -9,6 +9,7 @@ import { createAmbient } from './ui/ambient.js';
 import { createMenu } from './ui/menu.js';
 import { init as init_sceneFx, drawRoomFx, fxSettings, setFx } from './render/scene-fx.js';
 import { createEnvironment } from './scene/environment.js';
+import { createVesperPlayer } from './scene/vesper-player.js';
 import { createReplay, premiereBlock } from './scene/vesper.js';
 import { EVENT_TUNING, createEventScheduler } from './scene/events.js';
 import { initCityLife, addedLightOn, drawCityLifeDebug, occupancyStats, painted } from './render/city-life.js';
@@ -626,6 +627,24 @@ setBillboardEnv({
 });
 
 const replay = createReplay();
+const player = createVesperPlayer(state,prefersReducedMotion);
+reduceMotionQuery?.addEventListener('change',()=>player.sync());
+document.getElementById('interview').addEventListener('click',()=>{
+  if(prefersReducedMotion()) return showLabel('[ REDUCED MOTION IS ON ]','#ffe2bb',3);
+  replay.stop();
+  syncReplay();
+  player.listen();
+  state.tvOn=true;
+  state.tvCh=3;
+  player.sync(true);
+  updateUiState();
+});
+document.querySelectorAll('[data-tvch="3"]').forEach(el=>el.addEventListener('click',()=>{
+  if (!prefersReducedMotion()) player.listen();
+}));
+document.querySelectorAll('[data-vol="tv"]').forEach(el=>el.addEventListener('input',()=>{
+  if(state.tvOn && state.tvCh===3 && !prefersReducedMotion()) player.listen();
+}));
 const replayButtons = [...document.querySelectorAll('[data-replay]')];
 function syncReplay() {
   for (const button of replayButtons) {
@@ -645,6 +664,8 @@ for (const button of replayButtons) button.addEventListener('click', () => {
     state.tvOn=true;
     state.tvCh=3;
     broadcast.reelTime=0;
+    player.listen();
+    player.sync(true);
     replay.start();
     settingsMenu?.close();
     setFocus(null);
@@ -666,6 +687,8 @@ function updateEnvironment(dt) {
   const watching = state.tvOn && state.tvCh===3;
   broadcast.still=env.reduced;
   broadcast.reelTime=watching ? (broadcast.reelTime || 0)+dt : 0;
+  broadcast.adverts=fxSettings.campaigns && fxSettings.broadcasts;
+  player.tick();
   if (replay.current) {
     replay.advance(dt, watching && !premiereBlock(fxSettings,env.reduced));
     if (!replay.current) syncReplay();
@@ -1249,7 +1272,10 @@ function showLabel(text, color = '#b4f2ff', hold = 1.1) {
 function updateUiState() {
   syncHotspotsFromLayout();
 
-  document.querySelectorAll('.fcard').forEach(el => el.classList.remove('show'));
+  const activeCard=hotspots.find(h=>h.id===state.focus)?.card;
+  document.querySelectorAll('.fcard').forEach(el => {
+    if(el.id!==activeCard) el.classList.remove('show');
+  });
 
   if (focusUiTimer) {
     clearTimeout(focusUiTimer);
@@ -1260,7 +1286,7 @@ function updateUiState() {
     const focusId = state.focus;
     const h = hotspots.find(s => s.id === focusId);
 
-    if (h?.card && UI[h.card]) {
+    if (h?.card && UI[h.card] && !UI[h.card].classList.contains('show')) {
       focusUiTimer = setTimeout(() => {
         if (state.focus !== focusId) return;
         UI[h.card].classList.add('show');
@@ -1271,7 +1297,7 @@ function updateUiState() {
   UI.back.classList.toggle('show', !!state.focus);
 
   document.querySelectorAll('[data-source]').forEach(el => el.classList.toggle('on', el.dataset.source === state.musicSource));
-  document.querySelectorAll('[data-tvch]').forEach(el => el.classList.toggle('on', +el.dataset.tvch === state.tvCh));
+  document.querySelectorAll('[data-tvch]').forEach(el => el.classList.toggle('on', state.tvOn && +el.dataset.tvch === state.tvCh));
   document.querySelectorAll('[data-weather]').forEach(el => el.classList.toggle('on', !!state.weather[el.dataset.weather]));
   document.getElementById('weatherLive')?.classList.toggle('on', !!state.weatherLive);
   updateWeatherAge();
@@ -1311,6 +1337,7 @@ function updateUiState() {
     animeVideo.pause();
   }
 
+  player.sync();
   syncAudioToState(state);
 }
 
@@ -1399,7 +1426,10 @@ function applyFocusTransform(instant = false) {
   const baseLeft = (innerWidth - baseW) / 2;
   const baseTop  = (innerHeight - baseH) / 2;
   const desiredX = innerWidth  * h.zoom.ax;
-  const desiredY = innerHeight * h.zoom.ay;
+  // Leave the lower portion of short screens for TV controls and captions.
+  const desiredY = state.focus==='tv' && innerHeight<=620
+    ? Math.min(innerHeight*h.zoom.ay, (innerHeight-155)/2+6)
+    : innerHeight*h.zoom.ay;
   const tx = desiredX - baseLeft - c.x * SCALE * s;
   const ty = desiredY - baseTop  - c.y * SCALE * s;
   canvas.style.transformOrigin = '0 0';
@@ -1410,6 +1440,7 @@ function applyFocusTransform(instant = false) {
 }
 
 function setFocus(id) {
+  if(id==='tv' && state.tvOn && state.tvCh===3 && !prefersReducedMotion()) player.listen();
   state.focus = id;
   cameraTransitionTimer = 1.4;
   gfx.transitioning = true;
@@ -1456,6 +1487,7 @@ setupUiControls({
   showLabel,
   applyTheme,
   onAudioInteract: ensureAudioContext,
+  onVesper: () => { if(!prefersReducedMotion()) player.listen(); },
   openGuestbook,
   getRadioStationName,
 });
@@ -1501,6 +1533,7 @@ settingsMenu = createMenu({
   updateUiState,
   showLabel,
   onAudioInteract: ensureAudioContext,
+  onVesper: () => { if(!prefersReducedMotion()) player.listen(); },
   refreshLiveWeather: () => liveWeather.refresh(),
 });
 
