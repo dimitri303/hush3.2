@@ -305,7 +305,7 @@ function _drawBillboardAlive(ctx, q, bnd, qi, at, eff, s) {
     // Screen dark: hide most of the painted content, with a restart flicker
     // as an offline screen comes back
     let back = 0;
-    if (isOffline) { const left = offline.dur - offline.t; back = left < 2.5 && Math.sin(left * 31) > 0.2 ? 1 : 0; }
+    if (isOffline) { const left = offline.dur - offline.t; back = !_bbEnv?.reduced && left < 2.5 && Math.sin(left * 31) > 0.2 ? 1 : 0; }
     bl.level = back * 0.6 * eff;
     if (!back) {
       ctx.save();
@@ -333,11 +333,11 @@ function _drawBillboardAlive(ctx, q, bnd, qi, at, eff, s) {
   // between slides within it
   const cyc = ca < 0.3 ? ca : (ca % camp.slide);
   const isCampCut = ca < 0.3;
-  const flash = isCampCut && cyc < 0.09 ? 1 - cyc / 0.09 : 0;
+  const flash = !_bbEnv?.reduced && isCampCut && cyc < 0.09 ? 1 - cyc / 0.09 : 0;
   const dip   = isCampCut ? (cyc >= 0.09 && cyc < 0.3 ? 1 - (cyc - 0.09) / 0.21 : 0)
                           : (cyc < 0.16 ? 0.6 * (1 - cyc / 0.16) : 0);
   // Rare nervous flicker
-  const flick = Math.sin(at * 7.3 + qi * 5.1) > 0.996 ? 1 : 0;
+  const flick = !_bbEnv?.reduced && Math.sin(at * 7.3 + qi * 5.1) > 0.996 ? 1 : 0;
   bl.r = cr; bl.g = cg; bl.b = cb; bl.x = cxq; bl.y = cyq;
   bl.level = eff * (0.6 + 0.4 * breathe) * (1 - 0.7 * dip) * (1 - 0.6 * flick);
 

@@ -52,3 +52,13 @@ test('debug can trigger any event at once, and envelopes ease in and out', () =>
   assert.equal(eventEnvelope({ t: 5, dur: 10 }), 1);
   assert.ok(eventEnvelope({ t: 9.5, dur: 10 }, 2, 3) < 0.2);
 });
+
+test('long events cannot bypass the six-minute gap between starts', () => {
+  for (let seed = 1; seed <= 100; seed++) {
+    const ev = createEventScheduler({ rng: createRng(seed) });
+    const starts = run(ev, 8);
+    for (let i = 1; i < starts.length; i++) {
+      assert.ok(starts[i].at - starts[i - 1].at >= EVENT_TUNING.minGapS, 'seed ' + seed);
+    }
+  }
+});

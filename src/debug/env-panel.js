@@ -25,7 +25,7 @@ export function initEnvPanel(d) {
 <div>routine: office ${r.office.toFixed(2)} homes ${r.homes.toFixed(2)} traffic ${r.traffic.toFixed(2)} trains ${r.trains.toFixed(2)} neon ${r.neon.toFixed(2)} industry ${r.industry.toFixed(2)}</div>
 <div style="margin-top:4px">Time override <input type="range" min="-1" max="24" step="0.25" value="${envDebug.hourOverride ?? -1}" data-in="hour" style="width:150px;vertical-align:middle"> ${btn('clock', envDebug.hourOverride == null, 'hourClear')}</div>
 <hr style="border-color:#234">
-<b>Effects</b><div>${FX_KEYS.map((k) => btn(k, fx[k], 'fx:' + k)).join('')}</div>
+<b>Effects</b><div>${FX_KEYS.map((k) => btn(k === 'roomSounds' ? 'sill drips' : k, fx[k], 'fx:' + k)).join('')}</div>
 <hr style="border-color:#234">
 <b>Rare events</b> ${btn('scheduler', !envDebug.eventsPaused, 'evOn')}
 <div>${EVENT_NAMES.map((n) => btn(n, !!events.get(n), 'ev:' + n, 'trigger now')).join('')}</div>
@@ -45,7 +45,7 @@ export function initEnvPanel(d) {
 <b>Cost</b>
 <div>render work ${getWorkMs().toFixed(1)} ms/frame (avg)</div>
 <div>painted windows ${painted.debug.count} (found in ${painted.debug.ms} ms) · dark ${occupancyStats.dark} · overlay rebuilds ${occupancyStats.rebuilds} (${occupancyStats.lastMs} ms)</div>
-<div>glass beads ${glassStats.beads} · running ${glassStats.runners} · layer ${glassStats.layerMs} ms (4 Hz)</div>
+<div>glass beads ${glassStats.beads} · running ${glassStats.runners} · layer ${glassStats.layerMs} ms (3 Hz)</div>
 <div>passing lights ${env.passing.length}</div>
 <div style="margin-top:6px">${btn('reset to defaults', false, 'reset')}</div>`;
   }

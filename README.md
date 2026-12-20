@@ -43,3 +43,7 @@ Every pull request runs the type check, the tests, the asset check and a build. 
 ## For developers
 
 `CLAUDE.md` describes the architecture: the render passes, the performance rules, the split render modules and the optional effects. Developer tools are hidden from normal use: `Ctrl+Shift+G` turns on debug mode, after which `L` opens the city panel, `E` the environment panel (time override, rare event triggers, audio layers) and `W` the speaker calibration.
+
+## Traffic recording
+
+[Highway from Bridge, Center](https://commons.wikimedia.org/wiki/File:Highway_from_bridge_center.ogg) by stephan, PDSounds 203, public domain. The local 153-second MP3 uses a mono excerpt with distance filtering, dynamic compression and a five-second crossfade. The City slider controls traffic and trains. Room controls object sounds, and Sill Drips uses the weather volume.

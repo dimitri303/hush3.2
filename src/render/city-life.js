@@ -26,7 +26,6 @@ export const CITY_LIFE_TUNING = {
   carLen: 24, carGap: 1.4, carH: 3.6,
   viaductAlpha: 0.55,
   roadY: 635,                 // existing avenue (window-view draws the road)
-  maxCars: 16,
   ventPos: { x: 1336, y: 508 }, // a rooftop plant room on the right
   beaconSpots: [{ x: 1036, y: 461 }, { x: 772, y: 414 }, { x: 1388, y: 498 }],
 };
@@ -246,6 +245,14 @@ export function drawTrains(cx, x, y, w, h, night) {
   // The viaduct: a thin dark deck the trains run on, mostly hidden by the
   // things on the cabinet; it reads only where the low city shows through
   cx.save();
+  // Edges of the near rooftops in the 1071-wide approved skyline crop.
+  // Clip the deck, piers, headlight glow and carriages as one layer.
+  cx.beginPath();
+  for (const [start, end] of [[0, 70], [95, 205], [254, 341], [406, 513],
+    [547, 637], [705, 770], [832, 881], [944, 1054]]) {
+    cx.rect(x + start * w / 1071, y, (end - start) * w / 1071, h);
+  }
+  cx.clip();
   cx.fillStyle = `rgba(8,8,14,${T.viaductAlpha})`;
   cx.fillRect(x, T.trainY[0] + T.carH + 0.6, w, 1.6);
   cx.fillRect(x, T.trainY[1] + T.carH + 0.6, w, 1.2);
@@ -287,24 +294,12 @@ export function drawTrains(cx, x, y, w, h, night) {
 }
 
 // ── Street traffic on the avenue (time-based, density from the routine) ─────
-const cars = [];
-let _carT = 0;
-export function drawStreetTraffic(cx, x, y, w, h, dt, night) {
+export function drawStreetTraffic(cx, x, y, w, h, night) {
   const T = CITY_LIFE_TUNING;
-  const density = fx.trains ? env.routine.traffic : 0.5;
-  _carT -= dt;
-  if (_carT <= 0 && cars.length < T.maxCars) {
-    const dir = env.rng() < 0.5 ? 1 : -1;
-    cars.push({ x: dir > 0 ? -0.02 : 1.02, dir, v: env.rng.range(0.025, 0.06), lane: dir > 0 ? 0 : 1, len: env.rng.range(5, 12) });
-    _carT = env.rng.range(0.6, 3.2) / Math.max(0.08, density);
-  }
   const vis = 0.4 + 0.6 * night;
   cx.save();
   cx.globalCompositeOperation = 'lighter';
-  for (let i = cars.length - 1; i >= 0; i--) {
-    const c = cars[i];
-    c.x += c.v * c.dir * dt;
-    if (c.x < -0.05 || c.x > 1.05) { cars.splice(i, 1); continue; }
+  for (const c of env.cars) {
     const px = x + c.x * w, py = T.roadY + (c.lane ? 1.2 : 3.6);
     // headlights come towards one side, tail lights the other
     const g = cx.createLinearGradient(px, 0, px - c.dir * c.len, 0);
@@ -322,7 +317,7 @@ export function drawSkyEvents(cx, x, y, w, h, night) {
   if (!events) return;
   // Shooting star: a short streak high in the sky
   const ss = events.get('shootingStar');
-  if (ss && fx.rareEvents) {
+  if (ss && fx.rareEvents && !env.reduced) {
     const p = ss.t / ss.dur;
     const r = hash01(ss.seed, 1), s = hash01(ss.seed, 2);
     const sx0 = x + w * (0.35 + r * 0.5), sy0 = y + h * (0.04 + s * 0.12);
@@ -340,7 +335,7 @@ export function drawSkyEvents(cx, x, y, w, h, night) {
   }
   // Distant storm: silent flicker low behind the skyline, far off to one side
   const fs = events.get('farStorm');
-  if (fs && fx.rareEvents) {
+  if (fs && fx.rareEvents && !env.reduced) {
     const env01 = eventEnvelope(fs, 40, 60);
     const ph = (fs.t * 0.9 + hash01(fs.seed, 3) * 10);
     const flick = Math.pow(Math.max(0, Math.sin(ph) * Math.sin(ph * 2.7) * Math.sin(ph * 0.31)), 6);
@@ -355,7 +350,7 @@ export function drawSkyEvents(cx, x, y, w, h, night) {
   // Lightning backlights the sky behind the towers (the city stays in silhouette)
   const st = env.storm;
   if (st.sky > 0.01) {
-    const a = st.sky * (0.25 + 0.6 * st.near);
+    const a = (env.reduced ? 0.25 : 1) * st.sky * (0.25 + 0.6 * st.near);
     const g = cx.createRadialGradient(x + w * st.x, y + h * 0.25, 0, x + w * st.x, y + h * 0.3, w * (0.45 + 0.4 * st.near));
     g.addColorStop(0, `rgba(225,230,255,${Math.min(0.9, a).toFixed(3)})`);
     g.addColorStop(0.5, `rgba(180,190,240,${(a * 0.45).toFixed(3)})`);

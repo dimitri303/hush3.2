@@ -26,7 +26,7 @@ import { createReflectionPass } from './render/passes/reflection.js';
 import { createContactShadowPass } from './render/passes/contact-shadows.js';
 import { createDepthPolishPass } from './render/passes/depth-polish.js';
 import { setupUiControls } from './ui/controls.js';
-import { ensureAudioContext, syncAudioToState, getAudioBuses, getMusicAnalyser, getRadioStationName, triggerThunder, setRadioStatusHandler, updateEnvironmentAudio, setAudioFx, envAudioDebug } from './audio/engine.js';
+import { ensureAudioContext, syncAudioToState, getAudioBuses, getMusicAnalyser, getRadioStationName, triggerThunder, setRadioStatusHandler, updateEnvironmentAudio, releaseMovingAudio, setAudioFx, envAudioDebug } from './audio/engine.js';
 
 // v3.1: honour the OS 'Reduce motion' setting (no drift, gentler lightning)
 const reduceMotionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -604,7 +604,7 @@ init_sceneFx({ layout, state, timeProfile, env, events });
 initGlass({ state, env, fx: fxSettings, timeProfile, layout });
 setAudioFx(fxSettings);
 initCityLife({ env, events, getCrop: () => (cityCrop.ok ? cityCrop : null), fx: fxSettings, state });
-setBillboardEnv({ get routine() { return env.routine; }, events, rng: env.rng });
+setBillboardEnv({ get reduced() { return env.reduced; }, get routine() { return env.routine; }, events, rng: env.rng });
 
 // v3.2: advance the shared environment and rare events once per frame
 let _routineOn = null, _envAudioT = 0;
@@ -614,7 +614,7 @@ function updateEnvironment(dt) {
   const hour = envDebug.hourOverride ?? (state.currentMinutes / 60);
   env.update(dt, {
     hour, night, weather: state.weather, windowOpen: state.winAnim,
-    trains: fxSettings.trains, passing: fxSettings.passingLight,
+    trains: fxSettings.trains, cityRoutine: fxSettings.cityRoutine, reduced: prefersReducedMotion(),
   });
   events.enabled = fxSettings.rareEvents && !envDebug.eventsPaused;
   const w = state.weather;
@@ -632,8 +632,7 @@ function updateEnvironment(dt) {
     _routineOn = fxSettings.cityRoutine;
     setLightSchedule(_routineOn ? addedLightOn : null, () => env.hour);
   }
-  const reduced = prefersReducedMotion();
-  state.lightningFlash = env.storm.flash * (reduced ? 0.25 : 1);
+  state.lightningFlash = env.storm.flash * (env.reduced ? 0.25 : 1);
   state.lightningNear = env.storm.near;
   _envAudioT -= dt;
   if (_envAudioT <= 0) { _envAudioT = 0.1; updateEnvironmentAudio(env, state, events); }
@@ -1043,6 +1042,7 @@ function scheduleRender() {
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    releaseMovingAudio();
     if (_rafId) { cancelAnimationFrame(_rafId); _rafId = 0; }
   } else {
     state.lastTs = 0; _lastFrameTs = 0;
@@ -1149,7 +1149,7 @@ function render(ts) {
   runPass(updateLensPass,    renderLensPass,          'lensPreview',       lensCanvas,       '#101014', compositeLensTreatment);    // [9] grain/chroma/halation
 
   resetCtx(); drawThemeTransitionOverlay();
-  resetCtx(); drawFocusHighlight();
+  if (gfx.debug) { resetCtx(); drawFocusHighlight(); }
   resetCtx(); drawDebugLayout();
   resetCtx(); drawScaleGuides();
   resetCtx(); drawGraphicsDebugOverlay();
@@ -1165,7 +1165,7 @@ function render(ts) {
   if (cityDiag.directTest) drawCityDirect();
   _lastWorkMs = performance.now() - _workStart;
   avgWorkMs = avgWorkMs * 0.92 + _lastWorkMs * 0.08;
-  if (_probe.on) { _probe.work.push(_lastWorkMs); if (_probe.work.length > 4000) _probe.work.shift(); }
+  if (_probe.on) { _probe.size = [renderCanvas.width, renderCanvas.height]; _probe.work.push(_lastWorkMs); if (_probe.work.length > 4000) _probe.work.shift(); }
   scheduleRender();
 }
 

@@ -70,8 +70,8 @@ export function createAtmospherePass(deps) {
     ax.globalCompositeOperation = 'screen';
     const band = ax.createLinearGradient(0, RH * 0.42, 0, RH * 0.86);
     band.addColorStop(0, 'rgba(255,255,255,0)');
-    band.addColorStop(0.28, `rgba(75,58,118,${0.038 * gfx.midHazeStrength})`);
-    band.addColorStop(0.62, `rgba(110,82,160,${0.075 * gfx.midHazeStrength})`);
+    band.addColorStop(0.28, `rgba(75,58,118,${0.027 * gfx.midHazeStrength})`);
+    band.addColorStop(0.62, `rgba(110,82,160,${0.045 * gfx.midHazeStrength})`);
     band.addColorStop(1, 'rgba(255,255,255,0)');
     ax.fillStyle = band;
     ax.fillRect(0, RH * 0.40, RW, RH * 0.50);
@@ -79,7 +79,7 @@ export function createAtmospherePass(deps) {
     const dy = microEnabled() ? micro.hazeDriftY : 0;
     drawSoftAtmosphereBlob(
       ax, RW * 0.53 + dx, RH * 0.67 + dy, RW * 0.32,
-      `rgba(110,80,155,${0.075 * gfx.midHazeStrength})`
+      `rgba(110,80,155,${0.036 * gfx.midHazeStrength})`
     );
     ax.restore();
   }
@@ -90,20 +90,20 @@ export function createAtmospherePass(deps) {
     ax.globalCompositeOperation = 'screen';
     const g = ax.createLinearGradient(0, RH * 0.60, 0, RH);
     g.addColorStop(0, 'rgba(255,255,255,0)');
-    g.addColorStop(0.36, `rgba(75,58,115,${0.030 * gfx.floorHazeStrength})`);
-    g.addColorStop(0.72, `rgba(110,82,150,${0.062 * gfx.floorHazeStrength})`);
-    g.addColorStop(1, `rgba(130,98,170,${0.090 * gfx.floorHazeStrength})`);
+    g.addColorStop(0.36, `rgba(75,58,115,${0.015 * gfx.floorHazeStrength})`);
+    g.addColorStop(0.72, `rgba(110,82,150,${0.024 * gfx.floorHazeStrength})`);
+    g.addColorStop(1, `rgba(130,98,170,${0.035 * gfx.floorHazeStrength})`);
     ax.fillStyle = g;
     ax.fillRect(0, RH * 0.58, RW, RH * 0.42);
     drawSoftAtmosphereBlob(
       ax, RW * 0.52, RH * 0.86, RW * 0.40,
-      `rgba(120,92,165,${0.090 * gfx.floorHazeStrength})`
+      `rgba(120,92,165,${0.035 * gfx.floorHazeStrength})`
     );
     if (layout.table) {
       const t = layout.table;
       drawSoftAtmosphereBlob(
         ax, t.x + t.w * 0.50, t.y + t.h * 0.80, t.w * 0.50,
-        `rgba(125,96,170,${0.068 * gfx.floorHazeStrength})`
+        `rgba(125,96,170,${0.023 * gfx.floorHazeStrength})`
       );
     }
     ax.restore();

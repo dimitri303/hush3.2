@@ -72,7 +72,8 @@ export function createEventScheduler({ rng = Math.random, tuning = EVENT_TUNING 
     if (checkIn > 0) return;
     checkIn = tuning.checkEveryS;
     if (ev.elapsed < tuning.startupGraceS) return;
-    if (ev.elapsed - ev.lastEndAt < tuning.minGapS && !ev.active.length) return;
+    const lastStart = ev.log[0]?.at ?? -Infinity;
+    if (ev.elapsed - Math.max(lastStart, ev.lastEndAt) < tuning.minGapS) return;
     if (ev.active.length >= 2) return;
     const majorBusy = ev.active.some((a) => tuning.defs[a.name].major);
 
