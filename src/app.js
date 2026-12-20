@@ -6,10 +6,10 @@ import { createLayout, hotspots, tracks } from './scene/config.js';
 import { liveWeatherStatus, londonMinutes, sceneHourFor, startLiveWeather } from './scene/live-env.js';
 import { createAmbient } from './ui/ambient.js';
 import { createMenu } from './ui/menu.js';
-import { init as init_sceneFx, drawRoomFx, fxSettings } from './render/scene-fx.js';
+import { init as init_sceneFx, drawRoomFx, fxSettings, setFx } from './render/scene-fx.js';
 import { createEnvironment } from './scene/environment.js';
 import { createEventScheduler } from './scene/events.js';
-import { initCityLife, addedLightOn } from './render/city-life.js';
+import { initCityLife, addedLightOn, drawCityLifeDebug, occupancyStats, painted } from './render/city-life.js';
 import { initGlass, glassDebug, glassStats } from './render/glass.js';
 
 let settingsMenu = null; // set once the menu is wired (see createMenu below)
@@ -26,7 +26,7 @@ import { createReflectionPass } from './render/passes/reflection.js';
 import { createContactShadowPass } from './render/passes/contact-shadows.js';
 import { createDepthPolishPass } from './render/passes/depth-polish.js';
 import { setupUiControls } from './ui/controls.js';
-import { ensureAudioContext, syncAudioToState, getAudioBuses, getMusicAnalyser, getRadioStationName, triggerThunder, setRadioStatusHandler, updateEnvironmentAudio } from './audio/engine.js';
+import { ensureAudioContext, syncAudioToState, getAudioBuses, getMusicAnalyser, getRadioStationName, triggerThunder, setRadioStatusHandler, updateEnvironmentAudio, setAudioFx, envAudioDebug } from './audio/engine.js';
 
 // v3.1: honour the OS 'Reduce motion' setting (no drift, gentler lightning)
 const reduceMotionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -407,7 +407,7 @@ const state = createState();
 // v3.2: the shared environment (city routine, storm, trains, passing light,
 // wetness) and the rare-event scheduler. See src/scene/environment.js.
 // envDebug holds the debug-only overrides (environment panel, debug mode).
-const envDebug = { hourOverride: null, showCityLife: false };
+const envDebug = { hourOverride: null, showCityLife: false, eventsPaused: false };
 const env = createEnvironment({
   seed: (Date.now() / 1000) | 0,
   onThunder: ({ delay, near }) => triggerThunder({ delay, near, windowOpen: state.winAnim > 0.5 }),
@@ -602,6 +602,7 @@ init_props({ THEMES, animeVideo, getRenderScale, layout, state, timeProfile });
 init_cinematic({ gfx, layout, state, timeProfile });
 init_sceneFx({ layout, state, timeProfile, env, events });
 initGlass({ state, env, fx: fxSettings, timeProfile, layout });
+setAudioFx(fxSettings);
 initCityLife({ env, events, getCrop: () => (cityCrop.ok ? cityCrop : null), fx: fxSettings, state });
 setBillboardEnv({ get routine() { return env.routine; }, events, rng: env.rng });
 
@@ -615,7 +616,7 @@ function updateEnvironment(dt) {
     hour, night, weather: state.weather, windowOpen: state.winAnim,
     trains: fxSettings.trains, passing: fxSettings.passingLight,
   });
-  events.enabled = fxSettings.rareEvents;
+  events.enabled = fxSettings.rareEvents && !envDebug.eventsPaused;
   const w = state.weather;
   events.update(dt, {
     night, clear: !w.rain && !w.snow && !w.thunderstorm, raining: !!w.rain, storm: !!w.thunderstorm,
@@ -1115,6 +1116,7 @@ function render(ts) {
   resetCtx(); drawMicroLifePass();
   resetCtx(); drawCinematicGradePass();
   resetCtx(); drawRoomFx(cx, RW, RH, dt); // v3.1: optional effects (Settings → Effects)
+  if (envDebug.showCityLife) { resetCtx(); drawCityLifeDebug(cx, true); }
 
   // Post passes in pipeline order. In debug mode a pass can be previewed on its
   // own: the first active preview replaces the frame and later passes are skipped.
@@ -1500,6 +1502,24 @@ const debugPanelDeps = {
   getDebugRect,
 };
 
+// v3.2: environment panel (debug mode, then E)
+let _envPanel = null, _envPanelLoad = null;
+window.addEventListener('keydown', (e) => {
+  if (!gfx.debug) return;
+  if (!(e.key === 'e' || e.key === 'E') || e.ctrlKey || e.metaKey || e.altKey) return;
+  const active = document.activeElement;
+  if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT')) return;
+  e.preventDefault();
+  if (_envPanel) { _envPanel.toggle(); return; }
+  if (_envPanelLoad) return;
+  _envPanelLoad = import('./debug/env-panel.js').then(({ initEnvPanel }) => {
+    _envPanel = initEnvPanel({
+      env, events, envDebug, fx: fxSettings, setFx, envAudioDebug, glassDebug, glassStats,
+      occupancyStats, painted, getWorkMs: () => avgWorkMs, updateUiState,
+    });
+  }).catch((err) => { _envPanelLoad = null; console.error('[hush] environment panel failed to load', err); });
+});
+
 let _cityPanelLoad = null;
 window.addEventListener('keydown', (e) => {
   if (!gfx.debug) return; // v3.1: developer panel, debug mode only
@@ -1622,7 +1642,7 @@ window.addEventListener('keydown', (e) => {
 // Measurement hook for the browser perf script (scripts/perf.mjs): render work
 // per frame is only recorded while _probe.on is set, so normal use pays nothing.
 const _probe = { on: false, work: [] };
-window.__hush = { state, gfx, updateUiState, probe: _probe, env, events, envDebug, glassDebug, glassStats };
+window.__hush = { state, gfx, updateUiState, probe: _probe, env, events, envDebug, glassDebug, glassStats, envAudioDebug, audio: getAudioBuses };
 
 // snow + rain seeded at module level
 loadAssets(UI);

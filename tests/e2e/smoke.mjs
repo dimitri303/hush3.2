@@ -131,6 +131,40 @@ await check('Radio: a station without CORS is retried plain, a dead one says so'
   await context.close();
 });
 
+await check('Immersion: every rare event, strikes, trains, glass, debug panel and room sounds run without errors', async () => {
+  const { page, context, errors } = await openPage();
+  const click = (sel) => page.$eval(sel, (e) => e.click());
+  // Start audio from a real control, then switch things so the object sounds fire
+  await click('#musicPow');
+  await page.evaluate(() => {
+    const H = window.__hush;
+    H.state.weatherLive = false;
+    H.state.weather.thunderstorm = true;
+    H.state.winOpen = true; H.state.tvOn = false; H.state.lampOn = false;
+    H.updateUiState();
+    H.env.strike({ km: 1.5 }); H.env.strike({ km: 12 });
+    H.env.spawnTrain({ dir: 1 }); H.env.spawnTrain({ dir: -1 });
+    H.glassDebug('soak');
+    for (const n of ['blackout', 'shootingStar', 'neighbour', 'trainHold', 'maintenance', 'billboardOff', 'ventBurst', 'farStorm']) H.events.start(n, { force: true });
+    H.envDebug.hourOverride = 3;
+    H.envDebug.showCityLife = true;
+  });
+  await page.waitForTimeout(4000);
+  // Debug mode and the environment panel
+  await page.keyboard.press('Control+Shift+G');
+  await page.waitForFunction(() => window.__hush.gfx.debug, null, { timeout: 30000 });
+  await page.evaluate(() => document.activeElement?.blur?.());
+  await page.keyboard.press('e');
+  await page.waitForSelector('#env-panel', { timeout: 30000 });
+  await page.$eval('#env-panel [data-k="ev:shootingStar"]', (e) => e.click());
+  await page.waitForTimeout(2000);
+  const st = await page.evaluate(() => ({ events: window.__hush.events.active.length, audio: !!window.__hush.audio()?.roomBus }));
+  assert.ok(st.events >= 1, 'events active');
+  assert.ok(st.audio, 'audio graph with the room bus is running');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 await browser.close();
 stopServer();
 for (const r of results) console.log(r.join(' · '));

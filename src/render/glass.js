@@ -25,7 +25,7 @@ export const GLASS_TUNING = {
   spawnRain: 11, spawnStorm: 22,  // beads per second on a dry pane
   runAt: 5,                     // bead radius (logical px) at which drops start to run
   maxRunners: 9,
-  layerHz: 4,                     // cached bead layer and refraction refresh
+  layerHz: 3,                     // cached bead layer and refraction refresh
   refractScale: 0.34,             // size of the refraction snapshot vs the window
   condensation: 0.55,             // overall strength
   reflection: 1.0,
@@ -78,8 +78,8 @@ function update(dt, w, h) {
   if (!raining) {
     const wet = env.wetness;
     for (let i = beads.length - 1; i >= 0; i--) if (beads[i].dry > wet * 1.05) { beads.splice(i, 1); _dirty = true; }
-    if (!fx.glassDrops) { if (beads.length) _dirty = true; beads.length = 0; }
   }
+  if (!fx.glassDrops && (beads.length || runners.length)) { beads.length = 0; runners.length = 0; _dirty = true; }
   // Big beads let go
   if (runners.length < T.maxRunners) {
     for (let i = beads.length - 1; i >= 0; i--) {
@@ -122,7 +122,7 @@ function update(dt, w, h) {
 
 // One bead with its refraction: the view behind, flipped and squeezed in
 function drawBead(g, snap, sk, bx, by, r, alpha) {
-  if (r > 1.0 && snap) {
+  if (r > 1.5 && snap) {
     const sr = r * 3.4;
     g.save();
     g.globalAlpha = 0.9 * alpha;

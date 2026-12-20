@@ -781,6 +781,19 @@ function drawDroneLights(x, y, w, h) {
   cx.restore();
 }
 
+let _snowSprite = null;
+function snowSprite() {
+  if (_snowSprite) return _snowSprite;
+  _snowSprite = document.createElement('canvas'); _snowSprite.width = _snowSprite.height = 32;
+  const g = _snowSprite.getContext('2d');
+  const rg = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  rg.addColorStop(0, 'rgba(240,246,255,1)');
+  rg.addColorStop(0.3, 'rgba(240,246,255,0.95)');
+  rg.addColorStop(0.45, 'rgba(232,240,255,0.45)');
+  rg.addColorStop(1, 'rgba(232,240,255,0)');
+  g.fillStyle = rg; g.fillRect(0, 0, 32, 32);
+  return _snowSprite;
+}
 function drawSnow(x, y, w, h) {
   const tp = timeProfile();
   cx.save();
@@ -790,20 +803,21 @@ function drawSnow(x, y, w, h) {
   const ng = Math.round(238 + tp.sunset * 8);
   const col = `${nr},${ng},255`;
 
+  // v3.2: the glow on the nearer flakes comes from a cached sprite instead of
+  // shadowBlur on every flake every frame (the same look, far cheaper)
   const glows = [0, 3, 7];
+  const sprite = snowSprite();
   snowFlakes.forEach((layer, li) => {
     cx.save();
-    cx.shadowColor = `rgba(${col},0.85)`;
-    cx.shadowBlur  = glows[li];
     cx.fillStyle   = `rgba(${col},1)`;
     layer.forEach(f => {
       const fx = x + f.x * w + Math.sin(state.t * f.phaseSpd + f.phase) * f.wobble * w;
       const fy = y + f.y * h;
       if (fy < y - 4 || fy > y + h + 4) return;
       cx.globalAlpha = f.alpha;
-      cx.beginPath();
-      cx.arc(fx, fy, f.r, 0, Math.PI * 2);
-      cx.fill();
+      if (li === 0) { cx.beginPath(); cx.arc(fx, fy, f.r, 0, Math.PI * 2); cx.fill(); return; }
+      const R = f.r + glows[li];
+      cx.drawImage(sprite, fx - R, fy - R, R * 2, R * 2);
     });
     cx.restore();
   });
