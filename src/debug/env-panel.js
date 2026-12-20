@@ -4,6 +4,7 @@
 // environment time override, rare event triggers, audio layer isolation,
 // storm and train controls, and live costs/counters.
 
+import { billboardLight } from '../render/city-fx.js';
 import { EVENT_NAMES } from '../scene/events.js';
 
 export function initEnvPanel(d) {
@@ -13,7 +14,7 @@ export function initEnvPanel(d) {
   el.style.cssText = 'position:fixed;top:10px;right:10px;width:300px;max-height:92vh;overflow:auto;z-index:9999;background:rgba(8,8,14,.92);color:#cfe;font:11px/1.45 monospace;padding:10px;border:1px solid #345;border-radius:6px;';
   document.body.appendChild(el);
 
-  const FX_KEYS = ['cityRoutine', 'trains', 'passingLight', 'neonSpill', 'glassDrops', 'glassReflect', 'condensation', 'lightningRoom', 'tvLight', 'cityReflections', 'ventSteam', 'rareEvents', 'roomSounds', 'objectSounds'];
+  const FX_KEYS = ['campaigns', 'cityRoutine', 'trains', 'passingLight', 'neonSpill', 'glassDrops', 'glassReflect', 'condensation', 'lightningRoom', 'tvLight', 'cityReflections', 'ventSteam', 'rareEvents', 'roomSounds', 'objectSounds'];
   const btn = (label, on, fn, title = '') => `<button data-k="${fn}" title="${title}" style="margin:2px;padding:2px 6px;font:10px monospace;background:${on ? '#2a6' : '#223'};color:#eee;border:1px solid #456;border-radius:3px;cursor:pointer">${label}</button>`;
 
   function html() {
@@ -25,6 +26,7 @@ export function initEnvPanel(d) {
 <div>routine: office ${r.office.toFixed(2)} homes ${r.homes.toFixed(2)} traffic ${r.traffic.toFixed(2)} trains ${r.trains.toFixed(2)} neon ${r.neon.toFixed(2)} industry ${r.industry.toFixed(2)}</div>
 <div style="margin-top:4px">Time override <input type="range" min="-1" max="24" step="0.25" value="${envDebug.hourOverride ?? -1}" data-in="hour" style="width:150px;vertical-align:middle"> ${btn('clock', envDebug.hourOverride == null, 'hourClear')}</div>
 <hr style="border-color:#234">
+<div>Signs · ${billboardLight.map(l => l.title || '—').join(' · ')}</div>
 <b>Effects</b><div>${FX_KEYS.map((k) => btn(k === 'roomSounds' ? 'sill drips' : k, fx[k], 'fx:' + k)).join('')}</div>
 <hr style="border-color:#234">
 <b>Rare events</b> ${btn('scheduler', !envDebug.eventsPaused, 'evOn')}
