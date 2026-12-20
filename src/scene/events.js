@@ -19,6 +19,10 @@ export const EVENT_TUNING = {
   checkEveryS: 10,
   // perHour: expected occurrences per hour while eligible and off cooldown
   defs: {
+    airship: {perHour:.65,cooldownS:7200,durS:[82,116],major:true,when:c=>c.fx?.airship && !c.storm && !c.reduced},
+    beams: {perHour:1.7,cooldownS:1800,durS:[42,90],major:true,when:c=>c.fx?.searchlights && c.night>.5 && !c.storm && !c.reduced},
+    fireworks: {perHour:.25,cooldownS:10800,durS:[23,24],major:true,when:c=>c.fx?.fireworks && c.night>.55 && c.clear && c.hour>=19 && !c.reduced},
+    response: {perHour:.65,cooldownS:2700,durS:[16,24],major:true,when:c=>c.fx?.response && c.night>.45 && !c.reduced},
     blackout:    { perHour: 0.35, cooldownS: 3 * 3600, durS: [40, 110], major: true,  when: (c) => c.night > 0.6 },
     shootingStar:{ perHour: 0.5,  cooldownS: 90 * 60,  durS: [1.1, 1.8], major: false, when: (c) => c.night > 0.75 && c.clear },
     neighbour:   { perHour: 0.6,  cooldownS: 40 * 60,  durS: [120, 600], major: false, when: (c) => c.night > 0.5 },
@@ -32,7 +36,7 @@ export const EVENT_TUNING = {
 
 export const EVENT_NAMES = Object.keys(EVENT_TUNING.defs);
 
-export function createEventScheduler({ rng = Math.random, tuning = EVENT_TUNING } = {}) {
+export function createEventScheduler({ storage, rng = Math.random, tuning = EVENT_TUNING } = {}) {
   const ev = {
     elapsed: 0,
     active: [],          // { name, t, dur, seed }
@@ -41,6 +45,18 @@ export function createEventScheduler({ rng = Math.random, tuning = EVENT_TUNING 
     cooldownUntil: Object.fromEntries(EVENT_NAMES.map((n) => [n, 0])),
     log: [],             // recent starts, for the debug panel
     enabled: true,
+  };
+  const key='hush.city.cooldowns';
+  try {
+    const data=JSON.parse(storage?.getItem(key) || '{}');
+    for(const name of EVENT_NAMES) if(Number.isFinite(data[name]))
+      ev.cooldownUntil[name]=Math.min(tuning.defs[name].cooldownS,Math.max(0,data[name]));
+  } catch {}
+  ev.persist=()=>{
+    if(!storage) return;
+    try {
+      storage.setItem(key,JSON.stringify(Object.fromEntries(EVENT_NAMES.map(n=>[n,Math.max(0,ev.cooldownUntil[n]-ev.elapsed)]))));
+    } catch {}
   };
   let checkIn = tuning.checkEveryS;
 
@@ -53,7 +69,10 @@ export function createEventScheduler({ rng = Math.random, tuning = EVENT_TUNING 
     const a = { name, t: 0, dur: def.durS[0] + rng() * (def.durS[1] - def.durS[0]), seed: Math.floor(rng() * 1e9), forced: force };
     ev.active.push(a);
     ev.last = name;
-    ev.cooldownUntil[name] = ev.elapsed + def.cooldownS;
+    if (!force) {
+      ev.cooldownUntil[name] = ev.elapsed + def.cooldownS;
+      ev.persist();
+    }
     ev.log.unshift({ name, at: ev.elapsed, forced: force });
     ev.log.length = Math.min(ev.log.length, 12);
     return a;

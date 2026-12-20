@@ -413,8 +413,13 @@ const env = createEnvironment({
   seed: (Date.now() / 1000) | 0,
   onThunder: ({ delay, near }) => triggerThunder({ delay, near, windowOpen: state.winAnim > 0.5 }),
 });
+import { distantPop } from './audio/engine.js';
 import { tune, broadcast } from './scene/media.js';
-const events = createEventScheduler({ rng: env.rng });
+let cityStorage;
+try { cityStorage=localStorage; } catch {}
+const events = createEventScheduler({ rng: env.rng, storage:cityStorage });
+window.addEventListener('pagehide',events.persist);
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) events.persist(); });
 events.enabled = fxSettings.rareEvents !== false;
 restoreSettings(state);
 
@@ -627,10 +632,19 @@ function updateEnvironment(dt) {
   events.enabled = fxSettings.rareEvents && !envDebug.eventsPaused;
   const w = state.weather;
   events.update(dt, {
+    fx:fxSettings, hour, reduced:env.reduced,
     night, clear: !w.rain && !w.snow && !w.thunderstorm, raining: !!w.rain, storm: !!w.thunderstorm,
     trainsRunning: fxSettings.trains && env.routine.trains > 0.1,
   });
   broadcast.ident = fxSettings.idents && fxSettings.broadcasts && fxSettings.campaigns;
+  const fireworks=events.get('fireworks');
+  if(fireworks && fxSettings.rareEvents && fxSettings.fireworks && !env.reduced){
+    const burst=Math.floor((fireworks.t-2.3)/4);
+    if(burst>=0 && burst<5 && fireworks.heard!==burst){
+      fireworks.heard=burst;
+      distantPop(state.winAnim);
+    }
+  }
   tune(env.time, fxSettings.broadcasts && fxSettings.campaigns);
   // A train held at a signal: the next train in view stops short of the middle
   const hold = events.get('trainHold');

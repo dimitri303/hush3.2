@@ -35,6 +35,9 @@ export const FX_LIST = [
   ['condensation', 'CONDENSATION'],
   ['broadcasts', 'CITY BROADCASTS'],
   ['idents', 'RADIO IDENTS'],
+  ['airship', 'AIRSHIP'],
+  ['fireworks', 'FIREWORKS'],
+  ['response', 'STREET BEACONS'],
   ['rareEvents', 'RARE EVENTS'],
   ['roomSounds', 'SILL DRIPS'],
   ['objectSounds', 'OBJECT SOUNDS'],
@@ -104,10 +107,14 @@ const beams = [
   { bx: 0.22, base: -0.25, swing: 0.38, rate: 0.050, ph: 0.0, len: 1.25 },
   { bx: 0.71, base: 0.18, swing: 0.32, rate: 0.037, ph: 2.1, len: 1.10 },
 ];
+import { skyTraffic } from './skyline.js';
+import { eventEnvelope as heroLevel } from '../scene/events.js';
 export function drawSearchlights(cx, x, y, w, h) {
-  if (!fxSettings.searchlights) return;
+  skyTraffic(cx,x,y,w,h,events,fxSettings,env);
+  const sweep=events.get('beams');
+  if (!fxSettings.rareEvents || !fxSettings.searchlights || !sweep || env.reduced) return;
   const tp = timeProfile();
-  const a = 0.14 * (tp.night + tp.sunset * 0.4) * (state.weather.snow || state.weather.rain ? 1.35 : 1);
+  const a = heroLevel(sweep,8,10)*0.21 * (tp.night + tp.sunset * 0.4) * (state.weather.snow || state.weather.rain ? 1.35 : 1);
   if (a < 0.004) return;
   cx.save();
   cx.globalCompositeOperation = 'lighter';
@@ -470,6 +477,16 @@ let _season = seasonColour(), _seasonCheck = 0;
 export function drawRoomFx(cx, RW, RH, dt) {
   const win = layout.win;
 
+  const response=events.get('response');
+  if(response && fxSettings.response && fxSettings.rareEvents && !env.reduced){
+    const x=win.x+win.w*(.33+.34*response.t/response.dur);
+    const level=heroLevel(response,4,5)*(.5+.5*Math.sin(response.t*4));
+    cx.save();
+    cx.globalCompositeOperation='screen';
+    pool(cx,x,win.y+win.h-34,96,32,'#649fff',level*.24);
+    pool(cx,x,win.y+win.h+12,131,9,'#74bcff',level*.11);
+    cx.restore();
+  }
   // Lamp light shafts with drifting dust
   const lampLv = state.lampGlow ?? (state.lampOn ? 1 : 0);
   if (fxSettings.lampShafts && lampLv > 0.01) {
