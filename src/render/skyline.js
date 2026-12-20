@@ -1,7 +1,7 @@
 import { images } from '../assets/loader.js';
 import { eventEnvelope } from '../scene/events.js';
 import { printAd } from './broadcast.js';
-import { artwork } from '../scene/media.js';
+import { artwork, broadcast } from '../scene/media.js';
 
 function dirigible(ctx,x,y,w,id) {
   if (!images.airship?.naturalWidth) return;
@@ -22,13 +22,14 @@ function dirigible(ctx,x,y,w,id) {
 // Composited under the existing transparent roofline and weather layers.
 export function skyTraffic(ctx,x,y,w,h,events,fx,env) {
   if(!fx.rareEvents || env.reduced) return;
-  const ship=events.get('airship');
+  const premiere=broadcast.premiere;
+  const ship=premiere || events.get('airship');
   if(ship && fx.airship){
-    const u=ship.t/ship.dur;
+    const u=premiere ? (ship.t-45)/110 : ship.t/ship.dur;
     ctx.save();
     ctx.globalAlpha=eventEnvelope(ship,5,6)*(env.raining ? .61 : .82);
     dirigible(ctx,x+w*(1-1.22*u),y+h*(.08+.06*u)+2*Math.sin(ship.t*.18),
-      w*.22,fx.campaigns && fx.broadcasts ? [6,1,9][ship.seed%3] : -1);
+      w*.22,premiere ? 6 : fx.campaigns && fx.broadcasts ? [6,1,9][ship.seed%3] : -1);
     ctx.restore();
   }
   const a=events.get('fireworks');

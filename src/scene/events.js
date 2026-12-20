@@ -19,6 +19,9 @@ export const EVENT_TUNING = {
   checkEveryS: 10,
   // perHour: expected occurrences per hour while eligible and off cooldown
   defs: {
+    premiere: {perHour:.28,cooldownS:48*3600,durS:[190,210],major:true,
+      when:c=>c.fx?.premiere && c.fx.broadcasts && c.fx.campaigns && c.fx.airship &&
+        !c.reduced && !c.storm && c.night>.6 && (c.hour>=23 || c.hour<.5)},
     airship: {perHour:.65,cooldownS:7200,durS:[82,116],major:true,when:c=>c.fx?.airship && !c.storm && !c.reduced},
     beams: {perHour:1.7,cooldownS:1800,durS:[42,90],major:true,when:c=>c.fx?.searchlights && c.night>.5 && !c.storm && !c.reduced},
     fireworks: {perHour:.25,cooldownS:10800,durS:[23,24],major:true,when:c=>c.fx?.fireworks && c.night>.55 && c.clear && c.hour>=19 && !c.reduced},
