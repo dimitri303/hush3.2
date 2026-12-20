@@ -264,7 +264,7 @@ await check('Vesper: retry a lost tape and clear controls on power off', async (
   const {page,context,errors}=await openPage({viewport:{width:844,height:390}});
   try {
     if (!await page.$eval('#vesperTape',v=>v.canPlayType('video/mp4; codecs="avc1.42E01E, mp4a.40.2"'))) return;
-    await page.route('**/vesper.mp4',route=>route.abort(),{times:1});
+    await page.route('**/vesper.mp4*',route=>route.abort(),{times:1});
     await page.mouse.click(620,218);
     await page.click('#tvUi [data-tvch="3"]');
     await page.waitForFunction(()=>!!document.getElementById('vesperTape').error);

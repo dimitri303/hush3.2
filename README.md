@@ -1,4 +1,4 @@
-# Hush OS 3.3.2
+# Hush OS 3.3.3
 
 An ambient room for a second monitor: a quiet apartment above a neon city, drawn entirely with Canvas 2D. The light follows the real London day, the weather on the window can follow the real London weather, and the room reacts to it.
 
@@ -58,7 +58,7 @@ Wet roads bring out the tyres on the existing traffic recording. Buildings softe
 
 ### Vesper Pictures · Neon Witness
 
-Choose **Vesper TV** to watch [In Conversation](public/assets/vesper.mp4), a one-minute interview with Harper Vale on the night of the Tokyo premiere. The 1981 studio appearance, 1983 VELA campaign, red carpet and 1986 film preview are short inserts in the same programme. Dialogue uses two synthetic Flite voices (SLT and RMS). The close-ups use stepped mouth poses timed to the speech. The CRT adds its own scanlines and a short Cocoa Cola spot over the end card when both Local Adverts and City Broadcasts are enabled.
+Choose **Vesper TV** to watch [In Conversation](public/assets/vesper.mp4), a one-minute interview with Harper Vale on the night of the Tokyo premiere. The 1981 studio appearance, 1983 VELA campaign, red carpet and 1986 film preview are short inserts in the same programme. The dialogue was recorded in advance with ElevenLabs using Harper Vale and Eric. Playback makes no calls to ElevenLabs. The close-ups use an audio-driven performance based on Harper’s studio portrait. The CRT adds its own scanlines and a short Cocoa Cola spot over the end card when both Local Adverts and City Broadcasts are enabled.
 
 Focus the TV to hear the dialogue more clearly. **Interview ↺** starts it again without a city event. **CC** toggles captions. Vesper volume and captions are saved. A restored channel starts muted until you interact with the TV. The soundtrack passes through Master independently of the hi-fi. Changing channels, switching off or hiding the page pauses the tape.
 
