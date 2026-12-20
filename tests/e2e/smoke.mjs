@@ -240,6 +240,26 @@ await check('Harper Vale: saved display options and premiere opt-out', async () 
   await context.close();
 });
 
+await check('Vesper: lazy tape, caption seek, volume and channel exit', async () => {
+  const {page,context,errors}=await openPage();
+  try {
+    assert.equal(await page.$eval('#vesperTape',v=>v.src),'');
+    if (!await page.$eval('#vesperTape',v=>v.canPlayType('video/mp4; codecs="avc1.42E01E, mp4a.40.2"'))) return;
+    await page.mouse.click(925,401);
+    await page.click('#tvUi [data-tvch="3"]');
+    await page.waitForFunction(()=>window.__hush.broadcast.tape?.currentTime>.1);
+    await page.$eval('#vesperTape',v=>{v.currentTime=26.5;});
+    await page.waitForFunction(()=>document.querySelector('#tvCaption').textContent.includes('invisible'));
+    await page.click('#tvCC');
+    assert.equal(await page.textContent('#tvCaption'),'');
+    await page.$eval('#tvUi [data-vol="tv"]',el=>{el.value=0;el.dispatchEvent(new Event('input'));});
+    await page.waitForFunction(()=>window.__hush.audio().tvBus.gain.value===0);
+    await page.click('#tvUi [data-tvch="0"]');
+    assert.equal(await page.$eval('#vesperTape',v=>v.paused),true);
+    assert.deepEqual(errors,[]);
+  } finally { await context.close(); }
+});
+
 await check('Vesper: on-demand premiere leaves music and natural cooldown alone', async () => {
   const { page, context, errors } = await openPage();
   const result = await page.evaluate(() => {

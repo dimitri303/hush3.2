@@ -99,7 +99,7 @@ export function createMenu({ state, UI, updateUiState, showLabel, onAudioInterac
   }));
 
   // Volume sliders (0–150%, saved by the audio engine)
-  const sliders = [...menu.querySelectorAll('input[data-vol]')];
+  const sliders = [...document.querySelectorAll('input[data-vol]')];
   const readout = (input) => { const em = input.parentElement.querySelector('em'); if (em) em.textContent = `${input.value}%`; };
   function syncSliders() {
     sliders.forEach((input) => { input.value = String(Math.round(getVolume(input.dataset.vol) * 100)); readout(input); });
@@ -107,7 +107,7 @@ export function createMenu({ state, UI, updateUiState, showLabel, onAudioInterac
   sliders.forEach((input) => input.addEventListener('input', () => {
     onAudioInteract?.();
     setVolume(input.dataset.vol, +input.value / 100);
-    readout(input);
+    syncSliders();
   }));
   syncSliders();
 

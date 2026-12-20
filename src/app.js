@@ -9,6 +9,7 @@ import { createAmbient } from './ui/ambient.js';
 import { createMenu } from './ui/menu.js';
 import { init as init_sceneFx, drawRoomFx, fxSettings, setFx } from './render/scene-fx.js';
 import { createEnvironment } from './scene/environment.js';
+import { createVesperPlayer } from './scene/vesper-player.js';
 import { createReplay, premiereBlock } from './scene/vesper.js';
 import { EVENT_TUNING, createEventScheduler } from './scene/events.js';
 import { initCityLife, addedLightOn, drawCityLifeDebug, occupancyStats, painted } from './render/city-life.js';
@@ -626,6 +627,24 @@ setBillboardEnv({
 });
 
 const replay = createReplay();
+const player = createVesperPlayer(state,prefersReducedMotion);
+reduceMotionQuery?.addEventListener('change',()=>player.sync());
+document.getElementById('interview').addEventListener('click',()=>{
+  if(prefersReducedMotion()) return showLabel('[ REDUCED MOTION IS ON ]','#ffe2bb',3);
+  replay.stop();
+  syncReplay();
+  player.listen();
+  state.tvOn=true;
+  state.tvCh=3;
+  player.sync(true);
+  updateUiState();
+});
+document.querySelectorAll('[data-tvch="3"]').forEach(el=>el.addEventListener('click',()=>{
+  if (!prefersReducedMotion()) player.listen();
+}));
+document.querySelectorAll('[data-vol="tv"]').forEach(el=>el.addEventListener('input',()=>{
+  if(state.tvOn && state.tvCh===3 && !prefersReducedMotion()) player.listen();
+}));
 const replayButtons = [...document.querySelectorAll('[data-replay]')];
 function syncReplay() {
   for (const button of replayButtons) {
@@ -645,6 +664,8 @@ for (const button of replayButtons) button.addEventListener('click', () => {
     state.tvOn=true;
     state.tvCh=3;
     broadcast.reelTime=0;
+    player.listen();
+    player.sync(true);
     replay.start();
     settingsMenu?.close();
     setFocus(null);
@@ -666,6 +687,8 @@ function updateEnvironment(dt) {
   const watching = state.tvOn && state.tvCh===3;
   broadcast.still=env.reduced;
   broadcast.reelTime=watching ? (broadcast.reelTime || 0)+dt : 0;
+  broadcast.adverts=fxSettings.campaigns && fxSettings.broadcasts;
+  player.tick();
   if (replay.current) {
     replay.advance(dt, watching && !premiereBlock(fxSettings,env.reduced));
     if (!replay.current) syncReplay();
@@ -1311,6 +1334,7 @@ function updateUiState() {
     animeVideo.pause();
   }
 
+  player.sync();
   syncAudioToState(state);
 }
 
@@ -1410,6 +1434,7 @@ function applyFocusTransform(instant = false) {
 }
 
 function setFocus(id) {
+  if(id==='tv' && state.tvOn && state.tvCh===3 && !prefersReducedMotion()) player.listen();
   state.focus = id;
   cameraTransitionTimer = 1.4;
   gfx.transitioning = true;
@@ -1456,6 +1481,7 @@ setupUiControls({
   showLabel,
   applyTheme,
   onAudioInteract: ensureAudioContext,
+  onVesper: () => { if(!prefersReducedMotion()) player.listen(); },
   openGuestbook,
   getRadioStationName,
 });
