@@ -29,6 +29,7 @@ export const HIRES = {
   hifiRack: 'hifi-rack@2x.webp',
   table: 'table@2x.webp',
 };
+const PATINA_ASSETS = new Set(['lamp', 'hifiRack', 'clockAsset', 'table', 'books', 'mug']);
 const useHires = () => {
   try { return Math.max(innerWidth, screen.width || 0) * (devicePixelRatio || 1) >= 2200; } catch { return false; }
 };
@@ -60,7 +61,8 @@ export function loadAssets(ui) {
       }
     };
     img.decoding = 'async';
-    img.src = ASSET_DIR + file + (key === 'cityNight' ? '?art=district32' : '?art=nocturne32');
+    const revision = PATINA_ASSETS.has(key) ? 'patina32' : key === 'cityNight' ? 'district32' : 'nocturne32';
+    img.src = ASSET_DIR + file + '?art=' + revision;
     images[key] = img;
   });
 }
