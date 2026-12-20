@@ -6,14 +6,18 @@ export const campaigns = [
   { name:'RELAY', line:'Hear the room', rgb:[97,182,236] },
   { name:'KASANE', line:'Terrace residences', rgb:[243,158,120] },
   { name:'Side B', line:'After midnight', rgb:[230,75,70] },
-  { name:'EAST YARD', line:'Night shift hiring', rgb:[110,203,175] },
+  { name:'SORAI GT', line:'Rise above traffic', tile:0, rgb:[118,160,246] },
   { name:'ITO', line:'Collection No. 85', rgb:[187,185,204] },
 ];
 export const artwork = [...campaigns,
   {name:'VELA', line:'Nocturne', rgb:[196,63,79]}, {name:'VELA', line:'Nocturne', rgb:[235,161,92]},
   {name:studio,film:films[4],rgb:[220,98,69]},
-  {name:studio,film:films[5],rgb:[95,177,220]}];
-const rotation = [1,4,6,3,2,8,0,5,9,4,1,3];
+  {name:studio,film:films[5],rgb:[95,177,220]},
+  {name:'Cocoa Cola', line:'Ice cold. All night.', tile:1, rgb:[247,67,52]},
+  {name:'NARU', line:'Cybernetics', tile:2, rgb:[100,212,192]},
+  {name:'RED ORBIT', line:'Weekends on Mars', tile:3, rgb:[240,131,81]}
+];
+const rotation = [1,4,6,10,2,8,11,5,9,12,0,3];
 export const broadcast = { tv:-1, sign:-1, screen:-1, fade:0, brand:0 };
 export function tune(t, enabled, block=0) {
   const slot = Math.floor(t/180), age = t%180;

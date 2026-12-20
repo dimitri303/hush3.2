@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { campaignAt, DARK, ORIGINAL, brands, districtAt, districtLight, exposedTrain, shiftStrength } from '../src/scene/districts.js';
 
-test('the four signs carry six campaigns and preserve stretches of darkness', () => {
+test('the four signs carry nine campaigns and preserve stretches of darkness', () => {
   const seen = new Set();
   for (let h = 0; h < 24; h++) {
     for (let t = 0; t < 720; t += 10) {
@@ -15,7 +15,7 @@ test('the four signs carry six campaigns and preserve stretches of darkness', ()
       }
     }
   }
-  assert.equal(seen.size, 6);
+  assert.equal(seen.size, 9);
   assert.equal(campaignAt(3,5,0),4);
   assert.equal(campaignAt(2,10,0),ORIGINAL);
   assert.equal(campaignAt(2,19,0),3);

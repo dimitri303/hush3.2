@@ -737,7 +737,7 @@ export function updateEnvironmentAudio(env, state) {
 import { broadcast } from '../scene/media.js';
 function stationSignature() {
   if (!musicBus || actx?.state !== 'running' || !broadcast.ident) return;
-  const root = [196,220,247,165,185,147,147,147,165,165][broadcast.brand];
+  const root = [196,220,247,165,185,147,147,147,165,165,233,175,208][broadcast.brand] ?? 196;
   for (const [i, ratio] of [1,1.5,2].entries()) {
     const source = actx.createOscillator(), gain = actx.createGain();
     const t = actx.currentTime+i*.17;
