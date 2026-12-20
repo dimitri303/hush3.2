@@ -6,7 +6,7 @@ An ambient room for a second monitor: a quiet apartment above a neon city, drawn
 
 ## Using it
 
-Select Ambient on the TV to see Harper Vale. Live World follows London time and weather. Low Power caps rendering at 20 fps. [Release notes and preview instructions](docs/3.3.md).
+Select Vesper TV to see Harper Vale. Live World follows London time and weather. Low Power caps rendering at 20 fps. [Release notes and preview instructions](docs/3.3.md).
 
 Click things in the room to use them:
 
@@ -61,3 +61,10 @@ Wet roads bring out the tyres on the existing traffic recording. Buildings softe
 ### Vesper Pictures · After Hours
 
 Choose Vesper TV on the CRT or in Settings → Room for a silent 132-second film retrospective starring Harper Vale. The programme includes the Tokyo premiere, an interview portrait, on-set photography and a preview of The Silent City. After Hours credits Kazuo Mori as director and Dimitri Spiropoulos for original music. The hi-fi keeps playing independently. Play Midnight Premiere selects Vesper and returns the camera to the room for a condensed 65-second showing. The TV remains on Vesper when the showing ends. Stop it from either control panel, by powering off the TV or by changing channels. Replay respects reduced motion and the individual city effect switches. A major event already under way must finish first. The natural premiere schedule and cooldown stay independent.
+
+
+### Ambient and Night Drive
+
+Ambient follows a ferry across a mountain lake from sunset to moonlight. Night Drive follows traffic above the waterfront towards East Yard. Both channels are silent. Their 216 px pictures update at 15 and 24 fps respectively, capped by the room frame rate. Low Power reduces both to 10 fps. Reduced motion holds the programmes still.
+
+Both channels share a 12-second advert break every three minutes, starting 36 seconds into the session. The opening pair varies by start time. Nine of twelve regular slots feature local businesses. Each campaign follows up on a city sign. Switch off City Broadcasts in Settings → Effects for uninterrupted viewing and to disable the linked premiere.

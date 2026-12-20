@@ -47,9 +47,13 @@ export function commercial(ctx,x,y,w,h) {
   if(tv<0) return;
   ctx.save();
   ctx.globalAlpha=fade;
-  printAd(ctx,tv,x,y,w,h);
-  if(tv<6){
-    ctx.fillStyle='#090613ae';
+  if(tv<6 && images.campaigns?.naturalWidth){
+    // The original panoramas have their product on the right and type on the left.
+    const img=images.campaigns, sw=img.naturalWidth/2, sh=img.naturalHeight/3;
+    const u=broadcast.still ? 1 : broadcast.progress;
+    const size=Math.min(sw,sh)*(.76+.23*u);
+    ctx.drawImage(img,tv%2*sw+(sw-size)*(tv===5 ? .54 : 1)-1,Math.floor(tv/2)*sh+(sh-size)/2,size,size,x,y,w,h);
+    ctx.fillStyle='#090613da';
     ctx.fillRect(x,y+h*.63,w,h*.37);
     ctx.fillStyle='#f5dfbb';
     ctx.textAlign='center';
@@ -57,6 +61,6 @@ export function commercial(ctx,x,y,w,h) {
     ctx.fillText(artwork[tv].name,x+w/2,y+h*.79,w*.92);
     ctx.font=h*.09+'px sans-serif';
     ctx.fillText(artwork[tv].line,x+w/2,y+h*.93,w*.95);
-  }
+  } else printAd(ctx,tv,x,y,w,h);
   ctx.restore();
 }
