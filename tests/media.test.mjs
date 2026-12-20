@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {broadcast,tune} from '../src/scene/media.js';
+import {artwork,broadcast,tune} from '../src/scene/media.js';
 
 test('VELA leads from CRT to a single billboard, with quiet gaps',()=>{
   for(const [t,tv,sign] of [[0,-1,-1],[39,7,-1],[46,6,-1],[85,-1,-1],[115,-1,6],[170,-1,-1]]){
@@ -51,9 +51,10 @@ test('each opening block leads with local ads and keeps nine of twelve slots loc
       assert.equal(broadcast.tv,-1);
       assert.equal(broadcast.sign,ids[i]);
     }
-    assert.ok(ids[0]<6 && ids[1]<6);
-    assert.equal(ids.filter(id=>id<6).length,9);
-    assert.equal(new Set(ids).size,9);
+    const local=id=>id<6 || artwork[id].tile!=null;
+    assert.ok(local(ids[0]) && local(ids[1]));
+    assert.equal(ids.filter(local).length,9);
+    assert.equal(new Set(ids).size,12);
     assert.ok(ids.every((id,i)=>id!==ids[(i+1)%12]));
   }
   tune(40,false);

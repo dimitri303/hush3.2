@@ -10,7 +10,36 @@ export function filmFrame(ctx,tile,x,y,w,h) {
     cw-4,ch-4,x,y,w,h);
 }
 
-export function printAd(ctx,id,x,y,w,h,lettering=true) {
+function futureAd(ctx,ad,x,y,w,h,lettering,progress){
+  const img=images.future;
+  if(!img?.naturalWidth) return;
+  const tile=img.naturalWidth/2;
+  const wide=w>h*1.45;
+  const size=(tile-4)*(1-.07*progress);
+  const pad=(tile-size)/2;
+  const width=wide ? h : w;
+  ctx.fillStyle='#100d1a';
+  ctx.fillRect(x,y,w,h);
+  ctx.drawImage(img,ad.tile%2*tile+pad,Math.floor(ad.tile/2)*tile+pad,
+    size,size,x,y,width,h);
+  if(!lettering) return;
+  if(!wide){
+    ctx.fillStyle='#090816e0';
+    ctx.fillRect(x,y+h*.68,w,h*.32);
+  }
+  const mid=x+(wide ? w+h : w)/2;
+  const max=(wide ? w-h : w)*.91;
+  ctx.textAlign='center';
+  ctx.fillStyle='#fff3dd';
+  ctx.font='bold '+h*(wide ? .26 : .146)+'px sans-serif';
+  ctx.fillText(ad.name,mid,y+h*(wide ? .49 : .83),max);
+  ctx.font=h*(wide ? .152 : .098)+'px sans-serif';
+  ctx.fillText(ad.line,mid,y+h*(wide ? .71 : .953),max);
+}
+
+export function printAd(ctx,id,x,y,w,h,lettering=true,progress=0) {
+  const ad=artwork[id];
+  if(ad?.tile!=null) return futureAd(ctx,ad,x,y,w,h,lettering,progress);
   const film=artwork[id]?.film;
   if(film){
     const wide=w>h*1.45;
@@ -47,7 +76,7 @@ export function commercial(ctx,x,y,w,h) {
   if(tv<0) return;
   ctx.save();
   ctx.globalAlpha=fade;
-  if(tv<6 && images.campaigns?.naturalWidth){
+  if(tv<6 && artwork[tv].tile==null && images.campaigns?.naturalWidth){
     // The original panoramas have their product on the right and type on the left.
     const img=images.campaigns, sw=img.naturalWidth/2, sh=img.naturalHeight/3;
     const u=broadcast.still ? 1 : broadcast.progress;
@@ -61,6 +90,6 @@ export function commercial(ctx,x,y,w,h) {
     ctx.fillText(artwork[tv].name,x+w/2,y+h*.79,w*.92);
     ctx.font=h*.09+'px sans-serif';
     ctx.fillText(artwork[tv].line,x+w/2,y+h*.93,w*.95);
-  } else printAd(ctx,tv,x,y,w,h);
+  } else printAd(ctx,tv,x,y,w,h,true,broadcast.still ? 0 : broadcast.progress);
   ctx.restore();
 }

@@ -11,7 +11,7 @@ export function setupUiControls(deps) {
     updateUiState,
     showLabel,
     applyTheme,
-    onAudioInteract,
+    onAudioInteract, onVesper,
     openGuestbook,
     getRadioStationName,
   } = deps;
@@ -55,6 +55,7 @@ export function setupUiControls(deps) {
     if (state.focus === hit.id) {
       if (hit.id === 'tv') {
         state.tvCh = (state.tvCh + 1) % 4;
+        if (state.tvCh===3) onVesper?.();
         updateUiState();
         showLabel(['[ AMBIENT ]', '[ ANIME ]', '[ NIGHT DRIVE ]', '[ VESPER PICTURES ]'][state.tvCh], '#b4f2ff');
         return;
@@ -131,7 +132,7 @@ export function setupUiControls(deps) {
   UI.musicNext.addEventListener('click', () => stepMusic(1));
 
   document.querySelectorAll('[data-tvch]').forEach((el) => el.addEventListener('click', () => { state.tvOn=true; state.tvCh = +el.dataset.tvch; updateUiState(); }));
-  UI.tvPow.addEventListener('click', () => { state.tvOn = !state.tvOn; updateUiState(); });
+  UI.tvPow.addEventListener('click', () => { if(!state.tvOn && state.tvCh===3) onVesper?.(); state.tvOn = !state.tvOn; updateUiState(); });
   UI.winToggle.addEventListener('click', () => { onAudioInteract?.(); state.winOpen = !state.winOpen; updateUiState(); showLabel(state.winOpen ? '[ WINDOW OPEN ]' : '[ WINDOW CLOSED ]', '#c7f0ff'); });
   UI.winLean.addEventListener('click', () => { state.leanOut = !state.leanOut; updateUiState(); showLabel(state.leanOut ? '[ LEAN OUT ]' : '[ STEP BACK ]', '#c7f0ff'); });
 

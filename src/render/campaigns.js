@@ -17,7 +17,7 @@ function drawTile(ctx, id, q, bounds, img, strength) {
     // Map to the billboard axes, including the downhill slant on West Exchange.
     const {tl, tr, bl} = q;
     ctx.transform(tr.x - tl.x, tr.y - tl.y, bl.x - tl.x, bl.y - tl.y, tl.x, tl.y);
-    if (id>=6) {
+    if (id>=6 || brands[id]?.tile!=null) {
       // Undo the unit-square scale before cropping the portrait to its screen.
       const width=Math.hypot(tr.x-tl.x,tr.y-tl.y);
       const height=Math.hypot(bl.x-tl.x,bl.y-tl.y);
@@ -60,7 +60,7 @@ export function drawCampaign(ctx, q, b, i, env, settings, intensity, light) {
   light.x = b.x + b.w / 2;
   light.y = b.y + b.h / 2;
   light.level = intensity * ((old === DARK ? 0 : 1 - mix) + (next === DARK ? 0 : mix));
-  light.title = ['Yoru','Relay','Kasane','Side B','East Yard','Ito'][next] ?? brands[next]?.name ?? (next === DARK ? 'off' : 'original');
+  light.title = brands[next]?.name ?? (next === DARK ? 'off' : 'original');
   const colour = 'rgb(' + light.r + ',' + light.g + ',' + light.b + ')';
   ctx.save();
   ctx.globalCompositeOperation = 'screen';

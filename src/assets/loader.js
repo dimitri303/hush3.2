@@ -20,6 +20,7 @@ export const ASSETS = {
   cinema: 'cinema.webp',
   vale: 'vale.webp',
   campaigns: 'campaigns.webp',
+  future: 'future.webp',
   cityNight: 'city-night.webp',
   roomBackplate: 'room-backplate.webp',
   table: 'table.webp',

@@ -28,6 +28,7 @@ import { radioStations } from '../scene/config.js';
 let actx = null;
 
 let masterBus   = null;
+let tvBus = null;
 let musicBus    = null;
 let weatherBus  = null;
 let cityBus     = null;
@@ -70,9 +71,9 @@ const RAIN_FREQ_CLOSED = 900;
 const RAIN_FREQ_OPEN   = 6000;
 
 // ── Volume (v3.1): user levels per bus, 0..1.5 x the tuned default, saved ──────
-const BUS_DEFAULT = { master: 0.85, music: 0.80, weather: 1.15, city: 0.50, room: 0.70 };
+const BUS_DEFAULT = { tv: 0.85, master: 0.85, music: 0.80, weather: 1.15, city: 0.50, room: 0.70 };
 const VOL_KEY = 'hush.volume.v1';
-const _vol = { master: 1, music: 1, weather: 1, city: 1, room: 1 };
+const _vol = { tv: 0.55, master: 1, music: 1, weather: 1, city: 1, room: 1 };
 try { Object.assign(_vol, JSON.parse(localStorage.getItem(VOL_KEY) || '{}')); } catch { /* ignore */ }
 
 export function getVolume(key) { return _vol[key] ?? 1; }
@@ -80,7 +81,7 @@ export function setVolume(key, v) {
   if (!(key in _vol)) return;
   _vol[key] = Math.max(0, Math.min(1.5, +v || 0));
   try { localStorage.setItem(VOL_KEY, JSON.stringify(_vol)); } catch { /* ignore */ }
-  const bus = { master: masterBus, music: musicBus, weather: weatherBus, city: cityBus, room: roomBus }[key];
+  const bus = { tv: tvBus, master: masterBus, music: musicBus, weather: weatherBus, city: cityBus, room: roomBus }[key];
   if (actx && bus) {
     const now = actx.currentTime;
     bus.gain.cancelScheduledValues(now);
@@ -107,6 +108,8 @@ export function ensureAudioContext() {
   cityBus    = actx.createGain(); cityBus.gain.value    = BUS_DEFAULT.city    * _vol.city;
   cyberBus   = actx.createGain(); cyberBus.gain.value   = 0.60;
   roomBus    = actx.createGain(); roomBus.gain.value    = BUS_DEFAULT.room    * _vol.room;
+  tvBus = actx.createGain(); tvBus.gain.value = BUS_DEFAULT.tv * _vol.tv;
+  tvBus.connect(masterBus);
   roomBus.connect(masterBus);
 
   musicBus.connect(masterBus);
@@ -501,7 +504,7 @@ function _traffic(env) {
 
 export function getAudioBuses() {
   if (!actx) return null;
-  return { masterBus, musicBus, weatherBus, cityBus, cyberBus, roomBus, vinylGain, lightRainGain };
+  return { masterBus, tvBus, musicBus, weatherBus, cityBus, cyberBus, roomBus, vinylGain, lightRainGain };
 }
 
 // ── Music analyser tap (speaker visualiser) ───────────────────────
@@ -737,7 +740,7 @@ export function updateEnvironmentAudio(env, state) {
 import { broadcast } from '../scene/media.js';
 function stationSignature() {
   if (!musicBus || actx?.state !== 'running' || !broadcast.ident) return;
-  const root = [196,220,247,165,185,147,147,147,165,165][broadcast.brand];
+  const root = [196,220,247,165,185,147,147,147,165,165,233,175,208][broadcast.brand] ?? 196;
   for (const [i, ratio] of [1,1.5,2].entries()) {
     const source = actx.createOscillator(), gain = actx.createGain();
     const t = actx.currentTime+i*.17;

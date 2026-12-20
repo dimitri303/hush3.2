@@ -7,9 +7,9 @@ export function districtAt(x, y) {
   return 3;
 }
 
-// The six tiles of campaigns.webp, in reading order. Negative IDs are the
+// Campaign IDs index the shared artwork catalogue. Negative IDs are the
 // original painted screen and a powered-down screen, respectively.
-export { campaigns as brands } from './media.js';
+export { artwork as brands } from './media.js';
 export const ORIGINAL = -1, DARK = -2;
 const slots = [157, 229, 131, 193];
 export function campaignAt(screen, hour, seconds) {
@@ -18,17 +18,18 @@ export function campaignAt(screen, hour, seconds) {
   switch (screen) {
     case 0: // The Exchange leases its screen to the flats after the offices close.
       if (h >= 1 && h < 6) return DARK;
+      if (slot % 4 === 2) return 11;
       return (slot + (h >= 17 && h < 22 ? 1 : 0)) % 2 ? 2 : 1;
     case 1: // Fashion photographs share the square sign with the painted fish.
       if (h >= 2 && h < 9) return DARK;
-      return slot % 3 === 1 ? ORIGINAL : 5;
+      return [5, ORIGINAL, 10][slot % 3];
     case 2:
       if (h >= 2 && h < 7) return DARK;
       if (h >= 7 && h < 19) return ORIGINAL;
       return slot % 3 === 1 ? 0 : 3;
-    case 3: // Shipyard takes the early shift before the other three wake.
+    case 3: // The waterfront advertises flying cars and orbital travel.
       if (h >= 0.5 && h < 4.5) return DARK;
-      return h >= 6 && slot % 3 === 2 ? ORIGINAL : 4;
+      return h >= 6 && slot % 3 === 2 ? ORIGINAL : slot % 3 === 1 ? 12 : 4;
     default: return ORIGINAL;
   }
 }
