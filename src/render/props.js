@@ -351,7 +351,13 @@ export function drawTV() {
 let _tvSample = null, _tvSampleT = 0;
 const _tvLight = { r: 120, g: 140, b: 255, a: 0 };
 function updateTvLight() {
-  if (!state.tvOn || !fxSettings.tvLight) { state.tvLight = null; return; }
+  if (!fxSettings.tvLight) { state.tvLight = null; _tvLight.a = 0; return; }
+  if (!state.tvOn) {
+    // v3.2: the light dies away with the tube instead of cutting out
+    _tvLight.a = Math.max(0, _tvLight.a - (state.dt || 0.033) * 0.5);
+    state.tvLight = _tvLight.a > 0.003 ? { r: _tvLight.r | 0, g: _tvLight.g | 0, b: _tvLight.b | 0, a: _tvLight.a } : null;
+    return;
+  }
   const t = state.t;
   let r, g, b, lum;
   if (state.tvCh === 1 && animeVideo && animeVideo.readyState >= 2) {

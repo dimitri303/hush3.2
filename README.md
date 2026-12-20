@@ -19,7 +19,9 @@ Click things in the room to use them:
 
 **Keys:** `M` opens Settings, `F` toggles full screen, `Esc` closes Settings or steps back from an object.
 
-**Settings** (`M`, the room clock, or the button bottom left) has time of day, weather, the room, volume sliders (master, music, rain and weather, city), display (quality, frame rate, full screen, on-screen clock) and Effects, where every optional visual effect can be switched on or off. Choices are remembered in the browser.
+**Settings** (`M`, the room clock, or the button bottom left) has time of day, weather, the room, volume sliders (master, music, rain and weather, city, room), display (quality, frame rate, full screen, on-screen clock) and Effects, where every optional visual and ambient effect can be switched on or off. Choices are remembered in the browser.
+
+The city keeps its own hours: offices empty through the evening, homes go dark one by one after midnight, trains stop running in the small hours and start again before dawn. Now and then something small happens out there. Nothing announces it.
 
 ## Running it locally
 
@@ -40,4 +42,4 @@ Every pull request runs the type check, the tests, the asset check and a build. 
 
 ## For developers
 
-`CLAUDE.md` describes the architecture: the render passes, the performance rules, the split render modules and the optional effects. Developer tools are hidden from normal use: `Ctrl+Shift+G` turns on debug mode, after which `L` opens the city panel and `W` the speaker calibration.
+`CLAUDE.md` describes the architecture: the render passes, the performance rules, the split render modules and the optional effects. Developer tools are hidden from normal use: `Ctrl+Shift+G` turns on debug mode, after which `L` opens the city panel, `E` the environment panel (time override, rare event triggers, audio layers) and `W` the speaker calibration.

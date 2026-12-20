@@ -196,6 +196,7 @@ function _generateLights(density) {
     }
 
     cityLights.push({
+      zone: zone.name, seed: (i * 2654435761 + Math.round(x * 13 + y * 7)) | 0,
       x, y, lw, lh,
       r, g, b,
       phase:        Math.random() * Math.PI * 2,
@@ -213,6 +214,39 @@ export function ensureLightsDensity() {
   const densityDiff  = Math.abs(_lastLightDensity - cityFxSettings.lightDensity) > 0.03;
   const masksChanged = _maskVersion !== _lastMaskVersion;
   if (densityDiff || masksChanged) _generateLights(cityFxSettings.lightDensity);
+}
+
+// ── v3.2: city routine for the added lights, campaigns for the billboards ────
+// setLightSchedule(fn, getHour): fn(light, hour) → on/off. When set, the added
+// window lights follow the city's hours (checked once a second) instead of
+// toggling at random.
+let _schedule = null, _getHour = null, _schedT = -1;
+export function setLightSchedule(fn, getHour) { _schedule = fn; _getHour = getHour; _schedT = -1; }
+
+// Billboard light, read by the room's neon spill and the glass: per billboard
+// the current colour and how bright the screen is (0 when off).
+export const billboardLight = QUAD_DEFAULTS.map((q) => ({ name: q.name, r: 60, g: 150, b: 230, level: 0, x: 0, y: 0 }));
+let _bbEnv = null; // { routine, events, rng } from app.js
+export function setBillboardEnv(e) { _bbEnv = e; }
+// Each screen runs its own campaigns: 45s–4min each, a few slides per
+// campaign, occasional quiet periods in the small hours. Changes are never
+// synchronised because each screen draws its own durations.
+const _campaigns = QUAD_DEFAULTS.map(() => null);
+function _nextCampaign(qi, at, prev) {
+  const rnd = _bbEnv?.rng || Math.random;
+  const neon = _bbEnv?.routine?.neon ?? 1;
+  const dark = prev && !prev.off && rnd() < 0.22 * (1 - neon) * 1.6; // quiet late at night
+  return {
+    start: at, dur: dark ? 60 + rnd() * 240 : 45 + rnd() * 195,
+    col: Math.floor(rnd() * _BB_COLS.length), col2: Math.floor(rnd() * _BB_COLS.length),
+    slide: 14 + rnd() * 26, off: dark, phase: rnd() * 10,
+  };
+}
+function _campaignAt(qi, at) {
+  let c = _campaigns[qi];
+  if (!c || at < c.start) c = _campaigns[qi] = _nextCampaign(qi, at - (qi * 37 % 120), null);
+  while (at - c.start > c.dur) c = _campaigns[qi] = _nextCampaign(qi, c.start + c.dur, c);
+  return c;
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────────
@@ -261,22 +295,51 @@ const _BB_COLS = [
 // scan band, and every few seconds a quick 'cut' (flash then dip) as if the
 // content changed, plus the odd brief flicker.
 function _drawBillboardAlive(ctx, q, bnd, qi, at, eff, s) {
-  const col  = _BB_COLS[qi % _BB_COLS.length];
-  const col2 = _BB_COLS[(qi + 2) % _BB_COLS.length];
-  const dMix = 0.15 + 0.15 * Math.sin(at * 0.11 + qi * 1.27);
+  // v3.2: campaigns instead of a fixed 6–11s cut cycle
+  const camp = _campaignAt(qi, at);
+  const ca = at - camp.start;
+  const offline = _bbEnv?.events?.get?.('billboardOff');
+  const isOffline = offline && (offline.seed % billboardQuads.length) === qi;
+  const bl = billboardLight[qi];
+  if (camp.off || isOffline) {
+    // Screen dark: hide most of the painted content, with a restart flicker
+    // as an offline screen comes back
+    let back = 0;
+    if (isOffline) { const left = offline.dur - offline.t; back = left < 2.5 && Math.sin(left * 31) > 0.2 ? 1 : 0; }
+    bl.level = back * 0.6 * eff;
+    if (!back) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(q.tl.x, q.tl.y); ctx.lineTo(q.tr.x, q.tr.y);
+      ctx.lineTo(q.br.x, q.br.y); ctx.lineTo(q.bl.x, q.bl.y);
+      ctx.closePath(); ctx.clip();
+      ctx.globalAlpha = 0.86;
+      ctx.fillStyle = '#07080d';
+      ctx.fillRect(bnd.x, bnd.y, bnd.w, bnd.h);
+      ctx.restore();
+      return;
+    }
+  }
+  const col  = _BB_COLS[camp.col];
+  const col2 = _BB_COLS[camp.col2];
+  const dMix = 0.15 + 0.15 * Math.sin(at * 0.11 + qi * 1.27 + camp.phase);
   const cr = (col[0] + (col2[0] - col[0]) * dMix) | 0;
   const cg = (col[1] + (col2[1] - col[1]) * dMix) | 0;
   const cb = (col[2] + (col2[2] - col[2]) * dMix) | 0;
   const cxq = bnd.x + bnd.w / 2, cyq = bnd.y + bnd.h / 2;
   const breathe = 0.5 + 0.5 * Math.sin(at * 0.9 + qi * 2.3);
 
-  // Content cut: each screen on its own 6-11s cycle
-  const period = 6 + (qi * 1.7) % 5;
-  const cyc = (at + qi * 3.7) % period;
-  const flash = cyc < 0.09 ? 1 - cyc / 0.09 : 0;
-  const dip   = cyc >= 0.09 && cyc < 0.24 ? 1 - (cyc - 0.09) / 0.15 : 0;
+  // Content cuts: a clear cut when the campaign changes, a softer dip
+  // between slides within it
+  const cyc = ca < 0.3 ? ca : (ca % camp.slide);
+  const isCampCut = ca < 0.3;
+  const flash = isCampCut && cyc < 0.09 ? 1 - cyc / 0.09 : 0;
+  const dip   = isCampCut ? (cyc >= 0.09 && cyc < 0.3 ? 1 - (cyc - 0.09) / 0.21 : 0)
+                          : (cyc < 0.16 ? 0.6 * (1 - cyc / 0.16) : 0);
   // Rare nervous flicker
-  const flick = Math.sin(at * 7.3 + qi * 5.1) > 0.992 ? 1 : 0;
+  const flick = Math.sin(at * 7.3 + qi * 5.1) > 0.996 ? 1 : 0;
+  bl.r = cr; bl.g = cg; bl.b = cb; bl.x = cxq; bl.y = cyq;
+  bl.level = eff * (0.6 + 0.4 * breathe) * (1 - 0.7 * dip) * (1 - 0.6 * flick);
 
   ctx.save();
   // 1. Glow spilling onto the building around the screen (no clip)
@@ -506,12 +569,15 @@ export function drawCityWindowLights(ctx, t) {
 
   ctx.save();
   ctx.globalCompositeOperation = 'source-over';
+  const _schedSec = Math.floor(t);
 
   for (let i = 0; i < cityLights.length; i++) {
     const lt = cityLights[i];
 
-    // Time-based toggle
-    if (t >= lt.nextToggleAt) {
+    // v3.2: follow the city routine when it's on; otherwise the old random toggle
+    if (_schedule) {
+      if (_schedT !== _schedSec) lt.currentOn = _schedule(lt, _getHour());
+    } else if (t >= lt.nextToggleAt) {
       const onProb    = nightF > lt.onThreshold ? 0.76 : 0.06;
       lt.currentOn    = Math.random() < onProb;
       lt.nextToggleAt = t + 8 + Math.random() * 52;
@@ -545,6 +611,7 @@ export function drawCityWindowLights(ctx, t) {
     ctx.fillRect(x, y, lw, lh);
   }
 
+  _schedT = _schedSec;
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
   ctx.restore();

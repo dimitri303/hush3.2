@@ -8,7 +8,9 @@ import { cityDiag, drawAnimatedCityBillboards, drawCityFxDebugOverlay, drawCityW
 import { drawAtmosphereInfluence, drawSkylineClarityPass, getAtmMult, getDepthMult, getGlassMult, getRefMult } from './city-clarity.js';
 import { drawMoonPathDebug, getMoonPos, moonFxSettings } from './moon-fx.js';
 import { RH, RW } from '../core/constants.js';
-import { drawSillSplashes, drawTowerBeacons, drawFlyingCars, drawRunningDrops, drawSearchlights, drawVentSteam, drawWindowEndFx, getPhasedMoon } from './scene-fx.js';
+import { drawGlass } from './glass.js';
+import { drawCityOccupancy, drawTrains, drawStreetTraffic, drawSkyEvents, drawCityEvents } from './city-life.js';
+import { drawSillSplashes, drawTowerBeacons, drawFlyingCars, drawSearchlights, drawVentSteam, drawWindowEndFx, getPhasedMoon } from './scene-fx.js';
 
 let canvas, layout, mixRGB3, rgbaFromRGB, state, timeProfile, visibleCtx;
 export function init(deps) {
@@ -123,12 +125,6 @@ const clouds = Array.from({length:6},(_,i)=>({
   })),
 }));
 
-const traffic = Array.from({length:14},()=>({
-  x:Math.random(), spd:.18+Math.random()*.55,
-  col:Math.random()>.5?'rgba(255,200,80,.85)':'rgba(255,80,100,.75)',
-  tail:6+Math.floor(Math.random()*20),
-  lane:Math.floor(Math.random()*2), dir:Math.random()>.5?1:-1,
-}));
 
 // ── EXTRA CITY LIFE ───────────────────────────────────
 export const droneLights = Array.from({length:5},()=>({
@@ -273,63 +269,7 @@ function drawWindowAnimation(x,y,w,h){
   cx.restore();
 }
 
-function drawRoomReflection(x,y,w,h, alphaMult=1){
-  const tp=timeProfile();
-  if(tp.night<0.3) return; // only visible at night
-  const alpha=tp.night*0.06*alphaMult;
-  cx.save(); cx.beginPath(); cx.rect(x,y,w,h); cx.clip();
-  cx.globalCompositeOperation='screen';
-  cx.globalAlpha=alpha;
-  // Faint warm lamp glow reflected
-  const lampG=cx.createRadialGradient(x+w*.14,y+h*.7,0,x+w*.14,y+h*.7,w*.25);
-  lampG.addColorStop(0,'rgba(255,200,120,.35)');
-  lampG.addColorStop(1,'transparent');
-  cx.fillStyle=lampG; cx.fillRect(x,y,w,h);
-  // Faint TV glow reflected (when on)
-  if(state.tvOn){
-    const tvG=cx.createRadialGradient(x+w*.88,y+h*.55,0,x+w*.88,y+h*.55,w*.2);
-    tvG.addColorStop(0,'rgba(100,180,255,.3)');
-    tvG.addColorStop(1,'transparent');
-    cx.fillStyle=tvG; cx.fillRect(x,y,w,h);
-  }
-  cx.globalCompositeOperation='source-over';
-  cx.restore();
-}
 
-function drawCondensation(x,y,w,h){
-  const glassClosed = 1 - state.winAnim;
-  if(glassClosed < 0.05) return;
-  if(!(state.weather.rain || state.weather.thunderstorm)) return;
-
-  cx.save(); cx.beginPath(); cx.rect(x,y,w,h); cx.clip();
-
-  // Fade mask — condensation pools in the bottom 30% only
-  const fadeH = h * 0.32;
-  const fadeY = y + h - fadeH;
-  const fade = cx.createLinearGradient(0, fadeY - h * 0.08, 0, y + h);
-  fade.addColorStop(0, 'transparent');
-  fade.addColorStop(0.3, `rgba(170,195,230,${glassClosed * 0.06})`);
-  fade.addColorStop(1, `rgba(160,190,225,${glassClosed * 0.13})`);
-  cx.fillStyle = fade;
-  cx.fillRect(x, fadeY - h * 0.08, w, fadeH + h * 0.08);
-
-  // Individual condensation patches — y biased toward bottom
-  cx.globalAlpha = glassClosed * 0.7;
-  state.condensation.forEach(c => {
-    const px = x + c.x * w;
-    const py = fadeY + c.y * fadeH * 0.9; // only in bottom band
-    const r = c.r * 14;
-    const fog = cx.createRadialGradient(px, py, 0, px, py, r);
-    fog.addColorStop(0, `rgba(200,218,245,${c.alpha * 0.28})`);
-    fog.addColorStop(0.5, `rgba(180,208,238,${c.alpha * 0.10})`);
-    fog.addColorStop(1, 'transparent');
-    cx.fillStyle = fog;
-    cx.fillRect(px - r, py - r, r * 2, r * 2);
-  });
-
-  cx.globalAlpha = 1;
-  cx.restore();
-}
 
 function drawFogBanks(x,y,w,h,horizon){
   const tp=timeProfile();
@@ -434,16 +374,25 @@ export function drawWindowView(dt) {
   }
   drawMoonArc(x, y, w, h, starA);
 
+  // v3.2: lightning backlights the sky, shooting stars, a far-off storm.
+  // Drawn before the city so the towers stay in silhouette in front of it.
+  const nightF = clamp(tp.night + tp.sunset * 0.5, 0, 1);
+  drawSkyEvents(cx, x, y, w, h, nightF);
+
   // Searchlights sweep the sky behind the towers (Settings → Effects)
   drawSearchlights(cx,x,y,w,h);
 
   // City PNG asset — drawn over sky, stars show through transparent roofline
   drawCityAsset(x,y,w,h);
+  // v3.2: painted windows follow the city's hours (cached overlay), then the trains
+  drawCityOccupancy(cx, images.cityNight, dt, nightF);
+  drawTrains(cx, x, y, w, h, nightF);
   if (!cityDiag.noAtmosphere) { cx.save(); cx.globalAlpha=_atmMult; drawCityTimeAtmosphere(x,y,w,h,horizon); cx.restore(); }
   drawNeonLife(x,y,w,h);
   drawDroneLights(x,y,w,h);
   drawTowerBeacons(cx);
   drawFlyingCars(cx,x,y,w,h,dt);
+  drawCityEvents(cx, dt, nightF, windX);
 
   // City FX — window lights + billboard overlays (behind glass/rain)
   drawCityWindowLights(cx, state.t);
@@ -454,20 +403,8 @@ export function drawWindowView(dt) {
   cx.fillStyle='rgba(10,6,20,.94)'; cx.fillRect(x,roadY,w,10);
   cx.fillStyle='rgba(255,255,100,.06)'; cx.fillRect(x,roadY+5,w,1);
 
-  // Traffic
-  traffic.forEach(t=>{
-    t.x=(t.x+t.spd*.001*t.dir+1)%1;
-    const laneOff=t.lane?1:3;
-    const tx=x+t.x*w;
-    for(let i=0;i<t.tail;i++){
-      const ttx=tx-i*t.dir*1.8;
-      if(ttx<x||ttx>x+w)continue;
-      cx.globalAlpha=(1-i/t.tail)*.75;
-      cx.fillStyle=t.col;
-      cx.fillRect(ttx,roadY+laneOff,1.5,1.5);
-    }
-    cx.globalAlpha=1;
-  });
+  // Traffic (v3.2: time-based, density follows the city routine)
+  drawStreetTraffic(cx, x, y, w, h, dt, nightF);
 
   // Ground
   const grd=cx.createLinearGradient(0,roadY+10,0,y+h);
@@ -493,11 +430,8 @@ export function drawWindowView(dt) {
   // Snow
   if(!cityDiag.noAtmosphere && state.weather.snow) drawSnow(x,y,w,h);
 
-  // Lightning flash
-  if(!cityDiag.noAtmosphere && state.weather.thunderstorm){
-    const pulse=.5+.5*Math.sin(state.t*12);
-    if(pulse>.8){ cx.fillStyle=`rgba(220,235,255,${(pulse-.8)*1.8})`; cx.fillRect(x,y,w,h); }
-  }
+  // (v3.2: the old storm 'flash' here strobed twice a second for as long as a
+  // storm lasted; lightning now comes only from the shared storm strikes.)
 
   // Glass reflections
   if (!cityDiag.noAtmosphere) {
@@ -519,28 +453,23 @@ export function drawWindowView(dt) {
   // Helicopter with searchlight
   drawHelicopter(x,y,w,h);
 
-  // Lightning full-scene flash
+  // Lightning: a light veil over the whole view, stronger for near strikes
+  // (the main flash is the backlit sky drawn behind the city)
   if(!cityDiag.noAtmosphere && state.lightningFlash>0.01){
     cx.save();
-    cx.fillStyle=`rgba(220,235,255,${state.lightningFlash*.85})`;
+    cx.globalCompositeOperation='screen';
+    cx.fillStyle=`rgba(200,215,255,${state.lightningFlash*(0.08+0.3*(state.lightningNear||0))})`;
     cx.fillRect(x,y,w,h);
     cx.restore();
   }
 
-  // Room reflection in glass at night
-  if (!cityDiag.noAtmosphere) drawRoomReflection(x,y,w,h,_refMult);
+  // v3.2: water, condensation and the room's reflection on the glass, each
+  // half moving with its sliding pane (src/render/glass.js). This replaces the
+  // old streak lines, running drops, condensation patches and room reflection.
+  if (!cityDiag.noAtmosphere) drawGlass(cx,x,y,w,h,dt);
 
   // Glass pane — visible when closed, fades as window opens
   if (!cityDiag.noAtmosphere) drawWindowGlass(x,y,w,h);
-
-  // Glass rain droplets
-  if (!cityDiag.noAtmosphere) drawGlassRainLayer(x,y,w,h);
-
-  // Larger drops running down the glass, refracting the view
-  if (!cityDiag.noAtmosphere) drawRunningDrops(cx,x,y,w,h,dt);
-
-  // Condensation patches when window open
-  if (!cityDiag.noAtmosphere) drawCondensation(x,y,w,h);
 
   // Depth grade
   if (!cityDiag.noAtmosphere) drawCityDepthGrade(x,y,w,h,horizon,_depthMult);
@@ -602,6 +531,8 @@ function drawBlendedWindowSky(x,y,w,h,horizon){
   cx.restore();
 }
 
+// v3.2: where the city image landed this frame (read by city-life.js)
+export const cityCrop = { ok: false };
 function drawCityAsset(x, y, w, h) {
   const img = images.cityNight;
   if (!img || !img.complete || !img.naturalWidth) return;
@@ -636,6 +567,7 @@ function drawCityAsset(x, y, w, h) {
   const dw = cityDiag.pixelSnap ? Math.round(w) : w;
   const dh = cityDiag.pixelSnap ? Math.round(h) : h;
 
+  Object.assign(cityCrop, { sx, sy, sw, sh, dx, dy, dw, dh, ok: true });
   cx.save();
   cx.imageSmoothingEnabled = true;
   cx.imageSmoothingQuality = 'high';
@@ -849,6 +781,19 @@ function drawDroneLights(x, y, w, h) {
   cx.restore();
 }
 
+let _snowSprite = null;
+function snowSprite() {
+  if (_snowSprite) return _snowSprite;
+  _snowSprite = document.createElement('canvas'); _snowSprite.width = _snowSprite.height = 32;
+  const g = _snowSprite.getContext('2d');
+  const rg = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  rg.addColorStop(0, 'rgba(240,246,255,1)');
+  rg.addColorStop(0.3, 'rgba(240,246,255,0.95)');
+  rg.addColorStop(0.45, 'rgba(232,240,255,0.45)');
+  rg.addColorStop(1, 'rgba(232,240,255,0)');
+  g.fillStyle = rg; g.fillRect(0, 0, 32, 32);
+  return _snowSprite;
+}
 function drawSnow(x, y, w, h) {
   const tp = timeProfile();
   cx.save();
@@ -858,20 +803,21 @@ function drawSnow(x, y, w, h) {
   const ng = Math.round(238 + tp.sunset * 8);
   const col = `${nr},${ng},255`;
 
+  // v3.2: the glow on the nearer flakes comes from a cached sprite instead of
+  // shadowBlur on every flake every frame (the same look, far cheaper)
   const glows = [0, 3, 7];
+  const sprite = snowSprite();
   snowFlakes.forEach((layer, li) => {
     cx.save();
-    cx.shadowColor = `rgba(${col},0.85)`;
-    cx.shadowBlur  = glows[li];
     cx.fillStyle   = `rgba(${col},1)`;
     layer.forEach(f => {
       const fx = x + f.x * w + Math.sin(state.t * f.phaseSpd + f.phase) * f.wobble * w;
       const fy = y + f.y * h;
       if (fy < y - 4 || fy > y + h + 4) return;
       cx.globalAlpha = f.alpha;
-      cx.beginPath();
-      cx.arc(fx, fy, f.r, 0, Math.PI * 2);
-      cx.fill();
+      if (li === 0) { cx.beginPath(); cx.arc(fx, fy, f.r, 0, Math.PI * 2); cx.fill(); return; }
+      const R = f.r + glows[li];
+      cx.drawImage(sprite, fx - R, fy - R, R * 2, R * 2);
     });
     cx.restore();
   });
@@ -1011,26 +957,6 @@ function drawRain(x, y, w, h) {
   cx.restore();
 }
 
-function drawGlassRainLayer(x,y,w,h){
-  if(!(state.weather.rain||state.weather.thunderstorm)) return;
-  const glassClosed = 1 - state.winAnim;
-  if(glassClosed < 0.05) return; // no glass to stick to when open
-  cx.save(); cx.beginPath(); cx.rect(x,y,w,h); cx.clip();
-  // Solid stroke per droplet — gradient fade is invisible at this scale/opacity
-  cx.strokeStyle = 'rgba(195,220,255,0.9)';
-  cx.lineWidth = 1;
-  glassDroplets.forEach(d => {
-    const px = x + d.x * w + Math.sin(state.t * 0.8 + d.wobble) * 2;
-    const py = y + d.y * h;
-    const len = d.len * (state.weather.thunderstorm ? 1.25 : 1);
-    cx.globalAlpha = glassClosed * d.alpha * 0.75;
-    cx.beginPath(); cx.moveTo(px, py);
-    cx.quadraticCurveTo(px + Math.sin(d.wobble) * 2, py + len * 0.45, px - 2, py + len);
-    cx.stroke();
-  });
-  cx.globalAlpha = 1;
-  cx.restore();
-}
 
 function drawCityDepthGrade(x,y,w,h,horizon, bloomMult=1){
   const tp=timeProfile();

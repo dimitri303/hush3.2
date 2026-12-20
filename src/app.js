@@ -6,7 +6,11 @@ import { createLayout, hotspots, tracks } from './scene/config.js';
 import { liveWeatherStatus, londonMinutes, sceneHourFor, startLiveWeather } from './scene/live-env.js';
 import { createAmbient } from './ui/ambient.js';
 import { createMenu } from './ui/menu.js';
-import { init as init_sceneFx, drawRoomFx, fxSettings } from './render/scene-fx.js';
+import { init as init_sceneFx, drawRoomFx, fxSettings, setFx } from './render/scene-fx.js';
+import { createEnvironment } from './scene/environment.js';
+import { createEventScheduler } from './scene/events.js';
+import { initCityLife, addedLightOn, drawCityLifeDebug, occupancyStats, painted } from './render/city-life.js';
+import { initGlass, glassDebug, glassStats } from './render/glass.js';
 
 let settingsMenu = null; // set once the menu is wired (see createMenu below)
 import { restoreSettings, saveSettings } from './core/settings.js';
@@ -22,7 +26,7 @@ import { createReflectionPass } from './render/passes/reflection.js';
 import { createContactShadowPass } from './render/passes/contact-shadows.js';
 import { createDepthPolishPass } from './render/passes/depth-polish.js';
 import { setupUiControls } from './ui/controls.js';
-import { ensureAudioContext, syncAudioToState, getAudioBuses, getMusicAnalyser, getRadioStationName, triggerThunder, setRadioStatusHandler } from './audio/engine.js';
+import { ensureAudioContext, syncAudioToState, getAudioBuses, getMusicAnalyser, getRadioStationName, triggerThunder, setRadioStatusHandler, updateEnvironmentAudio, setAudioFx, envAudioDebug } from './audio/engine.js';
 
 // v3.1: honour the OS 'Reduce motion' setting (no drift, gentler lightning)
 const reduceMotionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -34,7 +38,7 @@ import {
   saveToStorage as saveCityFxToStorage, ensureLightsDensity,
   resetBillboard, resetAllCityFx,
   lightMasks, CITY_LIGHT_MASKS, resetMaskZones, invalidateLightCache,
-  cityDiag,
+  cityDiag, setLightSchedule, setBillboardEnv,
 } from './render/city-fx.js';
 import {
   cityClaritySettings, getAtmMult, getRefMult, getGlassMult, getDepthMult,
@@ -50,7 +54,7 @@ import {
   drawSpeakerDrivers, drawSpeakerCalibOverlay, saveSpeakerDrivers,
 } from './render/speaker-drivers.js';
 import { RW, RH } from './core/constants.js';
-import { init as init_window, bindFrame as bindFrame_window, NEON_ANCHORS, apartmentMoments, checkCssScaling, drawCityDirect, drawForegroundFrame, drawRoom, drawWindowView, droneLights, glassDroplets, logCityRenderData, rainLayers, setWindX, snowFlakes, windX } from './render/window-view.js';
+import { init as init_window, bindFrame as bindFrame_window, cityCrop, NEON_ANCHORS, apartmentMoments, checkCssScaling, drawCityDirect, drawForegroundFrame, drawRoom, drawWindowView, droneLights, glassDroplets, logCityRenderData, rainLayers, setWindX, snowFlakes, windX } from './render/window-view.js';
 import { init as init_props, bindFrame as bindFrame_props, drawAtmosphere, drawChair, drawClockAsset, drawCube, drawGuestbook, drawHeadphones, drawHifiRack, drawLamp, drawPlant, drawReactiveLighting, drawRecordPlayer, drawSpeakers, drawTV, drawTableAndProps } from './render/props.js';
 import { init as init_cinematic, bindFrame as bindFrame_cinematic, drawCinematicGradePass, drawFloorAndObjectPolishPass, drawMicroLifePass, drawTvCrtIntegrationPass, drawWindowGlassRichnessPass } from './render/cinematic.js';
 import { init as init_debug, bindFrame as bindFrame_debug, drawDebugLayout, drawScaleGuides, drawShadowAnchorDebug, formatDebugLine, getDebugRect } from './debug/layout-overlay.js';
@@ -399,6 +403,17 @@ initCityFx(timeProfile);
 let SCALE = 1;
 let focusUiTimer = null;
 const state = createState();
+
+// v3.2: the shared environment (city routine, storm, trains, passing light,
+// wetness) and the rare-event scheduler. See src/scene/environment.js.
+// envDebug holds the debug-only overrides (environment panel, debug mode).
+const envDebug = { hourOverride: null, showCityLife: false, eventsPaused: false };
+const env = createEnvironment({
+  seed: (Date.now() / 1000) | 0,
+  onThunder: ({ delay, near }) => triggerThunder({ delay, near, windowOpen: state.winAnim > 0.5 }),
+});
+const events = createEventScheduler({ rng: env.rng });
+events.enabled = fxSettings.rareEvents !== false;
 restoreSettings(state);
 
 // apartmentMoments built after cityLayers — see above
@@ -585,7 +600,44 @@ function microEnabled() { return gfx.microMotion && gfx.microMotionStrength > 0;
 init_window({ canvas, layout, mixRGB3, rgbaFromRGB, state, timeProfile, visibleCtx });
 init_props({ THEMES, animeVideo, getRenderScale, layout, state, timeProfile });
 init_cinematic({ gfx, layout, state, timeProfile });
-init_sceneFx({ layout, state, timeProfile });
+init_sceneFx({ layout, state, timeProfile, env, events });
+initGlass({ state, env, fx: fxSettings, timeProfile, layout });
+setAudioFx(fxSettings);
+initCityLife({ env, events, getCrop: () => (cityCrop.ok ? cityCrop : null), fx: fxSettings, state });
+setBillboardEnv({ get routine() { return env.routine; }, events, rng: env.rng });
+
+// v3.2: advance the shared environment and rare events once per frame
+let _routineOn = null, _envAudioT = 0;
+function updateEnvironment(dt) {
+  const night = clamp(state.timeBlend.night + state.timeBlend.sunset * 0.5, 0, 1);
+  env.windX = windX;
+  const hour = envDebug.hourOverride ?? (state.currentMinutes / 60);
+  env.update(dt, {
+    hour, night, weather: state.weather, windowOpen: state.winAnim,
+    trains: fxSettings.trains, passing: fxSettings.passingLight,
+  });
+  events.enabled = fxSettings.rareEvents && !envDebug.eventsPaused;
+  const w = state.weather;
+  events.update(dt, {
+    night, clear: !w.rain && !w.snow && !w.thunderstorm, raining: !!w.rain, storm: !!w.thunderstorm,
+    trainsRunning: fxSettings.trains && env.routine.trains > 0.1,
+  });
+  // A train held at a signal: the next train in view stops short of the middle
+  const hold = events.get('trainHold');
+  if (hold && !hold.used) {
+    const tr = env.trains.find((t) => t.state === 'run' && t.stopAt == null && (t.dir > 0 ? t.x < 0.3 : t.x > 0.7));
+    if (tr) { tr.stopAt = tr.dir > 0 ? 0.58 : 0.42; tr.holdFor = Math.max(15, hold.dur - hold.t); hold.used = true; }
+  }
+  if (fxSettings.cityRoutine !== _routineOn) {
+    _routineOn = fxSettings.cityRoutine;
+    setLightSchedule(_routineOn ? addedLightOn : null, () => env.hour);
+  }
+  const reduced = prefersReducedMotion();
+  state.lightningFlash = env.storm.flash * (reduced ? 0.25 : 1);
+  state.lightningNear = env.storm.near;
+  _envAudioT -= dt;
+  if (_envAudioT <= 0) { _envAudioT = 0.1; updateEnvironmentAudio(env, state, events); }
+}
 init_debug({ debugTargets, gfx, layout, scaleGuides });
 
 function bindModules() {
@@ -910,27 +962,8 @@ function updateParticles(dt) {
       : lv;
   }
 
-  // Lightning — Poisson events during thunderstorm. v3.1: real strikes flicker,
-  // so each one has one or two quick after-flashes.
-  if (state.weather.thunderstorm) {
-    state.lightningNext -= dt;
-    if (state.lightningNext <= 0) {
-      const reduced = prefersReducedMotion();
-      state.lightningFlash = reduced ? 0.25 : 1;
-      state.lightningEchoes = reduced ? [] : [0.09 + Math.random() * 0.06, 0.22 + Math.random() * 0.12].slice(0, 1 + (Math.random() < 0.6 ? 1 : 0));
-      state.lightningAge = 0;
-      triggerThunder(0.6 + Math.random() * 0.4, state.winOpen);
-      state.lightningNext = 4 + Math.random() * 18;
-    }
-  }
-  state.lightningFlash = Math.max(0, state.lightningFlash - dt * 6);
-  if (state.lightningEchoes?.length) {
-    state.lightningAge += dt;
-    if (state.lightningAge >= state.lightningEchoes[0]) {
-      state.lightningEchoes.shift();
-      state.lightningFlash = Math.max(state.lightningFlash, 0.45 + Math.random() * 0.35);
-    }
-  }
+  // v3.2: lightning now comes from the shared storm in src/scene/environment.js
+  // (each strike has a distance: flash, room light and thunder delay follow it)
 
   // Helicopter — rare Poisson event
   state.helicopterNext -= dt;
@@ -946,18 +979,7 @@ function updateParticles(dt) {
     if (state.helicopterX > 1.15) state.helicopterActive = false;
   }
 
-  // Condensation patches
-  state.condensation.forEach(c => {
-    c.next -= dt;
-    if (c.next <= 0 && !c.clearing) { c.clearing = true; c.next = 8 + Math.random() * 20; }
-    if (c.clearing) {
-      c.r -= dt * 4;
-      if (c.r <= 0) {
-        c.r = 8 + Math.random() * 24; c.x = Math.random(); c.y = Math.random();
-        c.alpha = 0.12 + Math.random() * 0.18; c.clearing = false; c.next = 15 + Math.random() * 40;
-      }
-    }
-  });
+  // (v3.2: condensation now lives on the glass, src/render/glass.js)
 
   // Rain layers — update positions and wind
   if (state.weather.rain || state.weather.thunderstorm) {
@@ -994,23 +1016,6 @@ function updateParticles(dt) {
   droneLights.forEach(d => {
     d.x += d.speed * dt;
     if (d.x > 1.08) { d.x = -0.08; d.y = 0.08 + Math.random() * 0.34; d.speed = 0.006 + Math.random() * 0.012; }
-  });
-  if (state.weather.rain || state.weather.thunderstorm) {
-    const glassBlocked = state.winAnim > 0.95;
-    if (!glassBlocked) {
-      glassDroplets.forEach(d => {
-        d.y += d.speed * dt;
-        if (d.y > 1.12) { d.y = -0.12; d.x = Math.random(); }
-      });
-    }
-  }
-  apartmentMoments.forEach(a => {
-    if (a.active > 0) { a.active -= dt; return; }
-    a.next -= dt;
-    if (a.next <= 0) {
-      a.active = 1.2 + Math.random() * 6.5; a.next = 8 + Math.random() * 38;
-      a.kind = ['tv','curtain','silhouette','lamp'][Math.floor(Math.random()*4)];
-    }
   });
 }
 
@@ -1063,6 +1068,7 @@ function render(ts) {
   state.t = ts / 1000;
   state.dt = dt;
   updateClock(dt);
+  updateEnvironment(dt);
   ambient.update(dt, state.t);
   updateParticles(dt);
   updateMicroMotion(dt);
@@ -1110,6 +1116,7 @@ function render(ts) {
   resetCtx(); drawMicroLifePass();
   resetCtx(); drawCinematicGradePass();
   resetCtx(); drawRoomFx(cx, RW, RH, dt); // v3.1: optional effects (Settings → Effects)
+  if (envDebug.showCityLife) { resetCtx(); drawCityLifeDebug(cx, true); }
 
   // Post passes in pipeline order. In debug mode a pass can be previewed on its
   // own: the first active preview replaces the frame and later passes are skipped.
@@ -1158,6 +1165,7 @@ function render(ts) {
   if (cityDiag.directTest) drawCityDirect();
   _lastWorkMs = performance.now() - _workStart;
   avgWorkMs = avgWorkMs * 0.92 + _lastWorkMs * 0.08;
+  if (_probe.on) { _probe.work.push(_lastWorkMs); if (_probe.work.length > 4000) _probe.work.shift(); }
   scheduleRender();
 }
 
@@ -1494,6 +1502,24 @@ const debugPanelDeps = {
   getDebugRect,
 };
 
+// v3.2: environment panel (debug mode, then E)
+let _envPanel = null, _envPanelLoad = null;
+window.addEventListener('keydown', (e) => {
+  if (!gfx.debug) return;
+  if (!(e.key === 'e' || e.key === 'E') || e.ctrlKey || e.metaKey || e.altKey) return;
+  const active = document.activeElement;
+  if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT')) return;
+  e.preventDefault();
+  if (_envPanel) { _envPanel.toggle(); return; }
+  if (_envPanelLoad) return;
+  _envPanelLoad = import('./debug/env-panel.js').then(({ initEnvPanel }) => {
+    _envPanel = initEnvPanel({
+      env, events, envDebug, fx: fxSettings, setFx, envAudioDebug, glassDebug, glassStats,
+      occupancyStats, painted, getWorkMs: () => avgWorkMs, updateUiState,
+    });
+  }).catch((err) => { _envPanelLoad = null; console.error('[hush] environment panel failed to load', err); });
+});
+
 let _cityPanelLoad = null;
 window.addEventListener('keydown', (e) => {
   if (!gfx.debug) return; // v3.1: developer panel, debug mode only
@@ -1612,6 +1638,11 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 });
+
+// Measurement hook for the browser perf script (scripts/perf.mjs): render work
+// per frame is only recorded while _probe.on is set, so normal use pays nothing.
+const _probe = { on: false, work: [] };
+window.__hush = { state, gfx, updateUiState, probe: _probe, env, events, envDebug, glassDebug, glassStats, envAudioDebug, audio: getAudioBuses };
 
 // snow + rain seeded at module level
 loadAssets(UI);
