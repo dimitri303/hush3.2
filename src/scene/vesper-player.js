@@ -68,7 +68,7 @@ export function createVesperPlayer(state, reduced) {
   }
   function start(){
     archive=false;
-    if(!video.src || video.error) video.src='assets/vesper.mp4?cut=333';
+    if(!video.src || video.error) video.src='assets/vesper.mp4?cut=333b';
     else video.currentTime=0;
     play();
   }
