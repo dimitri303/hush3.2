@@ -99,6 +99,7 @@ export function createAmbient({ state, showLabel, prefersReducedMotion }) {
     if ((e.key !== 'f' && e.key !== 'F') || e.ctrlKey || e.metaKey || e.altKey) return;
     const tag = document.activeElement?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (document.querySelector('dialog[open]')) return;
     e.preventDefault();
     toggleFullscreen();
   });
