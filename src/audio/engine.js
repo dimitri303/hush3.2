@@ -1,3 +1,4 @@
+import { advanceHifi, createMeters } from './hifi-motion.js';
 import { exposedTrain, carPitch } from '../scene/districts.js';
 // ── Hush OS Audio Engine ──────────────────────────────
 // Lazy-init: AudioContext only created on first audio interaction.
@@ -765,4 +766,16 @@ export function distantPop(open) {
   src.connect(filter).connect(gain).connect(cityBus);
   src.start(t);
   src.stop(t+.9);
+}
+
+let meterTap;
+export function updateHifiMotion(state, dt, reduced) {
+  const active = !reduced && state.musicOn && actx?.state === 'running';
+  const vinyl = active && state.musicSource === 'vinyl' && !vinylEl.paused &&
+    !vinylEl.seeking && vinylEl.readyState >= 2;
+  const radio = active && state.musicSource === 'radio' && _radioRouted &&
+    _radioEl === _corsEl && _radioEl && !_radioEl.paused;
+  const signal = (vinyl || radio) && _vol.master > 0 && _vol.music > 0;
+  if (signal && !meterTap) meterTap = createMeters(actx, musicBus);
+  advanceHifi(state, dt, vinyl, signal ? meterTap : null);
 }

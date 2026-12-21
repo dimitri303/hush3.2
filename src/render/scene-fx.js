@@ -23,6 +23,7 @@ export const FX_LIST = [
   ['towerBeacons', 'TOWER BEACONS'],
   ['windowBreeze', 'WINDOW BREEZE'],
   ['crtSwitch', 'CRT SWITCHING'],
+  ['hifiMotion', 'HI-FI MOTION'],
   ['clockBlink', 'CLOCK BLINK'],
   ['weatherIndoors', 'WEATHER INDOORS'],
   ['tvLight', 'TV LIGHT ON ROOM'],

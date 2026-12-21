@@ -58,6 +58,7 @@ export function createState() {
     weatherLive: (() => { try { return localStorage.getItem('hush.weatherLive') !== '0'; } catch { return true; } })(),
     liveWeatherCode: null,
     vinylSpin: 0,
+    vuLeft: 0, vuRight: 0,
     holoPulse: 0,
     labelHold: 0,
     camX: 0,

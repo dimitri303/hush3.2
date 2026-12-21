@@ -2,6 +2,7 @@
 // Split out of app.js in v3.1. Shared values arrive through init() once,
 // and per-frame values (the current canvas context, debug flags) through bindFrame().
 
+import { drawVinyl, drawMeters } from './hifi-motion.js';
 import { images } from '../assets/loader.js';
 import { tracks } from '../scene/config.js';
 import { clamp, rr } from '../core/math.js';
@@ -242,6 +243,7 @@ export function drawLamp() {
 
 export function drawHifiRack() {
   drawImageFit('hifiRack', layout.hifi.x, layout.hifi.y, layout.hifi.w, layout.hifi.h, { shadow: { blur: 18, y: 10, color: 'rgba(0,0,0,.35)' } });
+  if (fxSettings.hifiMotion) drawMeters(cx, layout.hifi, state);
 
   const tr = tracks[state.musicTrack % tracks.length];
   const disp = layout.rackDisplay;
@@ -286,6 +288,7 @@ export function drawHifiRack() {
 
 export function drawRecordPlayer() {
   drawImageFit('recordPlayer', layout.recordPlayer.x, layout.recordPlayer.y, layout.recordPlayer.w, layout.recordPlayer.h, { shadow: { blur: 12, y: 6, color: 'rgba(0,0,0,.28)' } });
+  if (fxSettings.hifiMotion) drawVinyl(cx, layout.recordPlayer, state.vinylSpin);
 
   const sleeve = layout.recordSleeve;
   cx.save();

@@ -29,7 +29,7 @@ import { createReflectionPass } from './render/passes/reflection.js';
 import { createContactShadowPass } from './render/passes/contact-shadows.js';
 import { createDepthPolishPass } from './render/passes/depth-polish.js';
 import { setupUiControls } from './ui/controls.js';
-import { ensureAudioContext, syncAudioToState, getAudioBuses, getMusicAnalyser, getRadioStationName, triggerThunder, setRadioStatusHandler, updateEnvironmentAudio, releaseMovingAudio, setAudioFx, envAudioDebug } from './audio/engine.js';
+import { updateHifiMotion, ensureAudioContext, syncAudioToState, getAudioBuses, getMusicAnalyser, getRadioStationName, triggerThunder, setRadioStatusHandler, updateEnvironmentAudio, releaseMovingAudio, setAudioFx, envAudioDebug } from './audio/engine.js';
 
 // v3.1: honour the OS 'Reduce motion' setting (no drift, gentler lightning)
 const reduceMotionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -1157,6 +1157,7 @@ function render(ts) {
   ambient.update(dt, state.t);
   updateParticles(dt);
   updateMicroMotion(dt);
+  updateHifiMotion(state, frameSeconds, !fxSettings.hifiMotion || prefersReducedMotion());
   _speakerEnergy = readSpeakerEnergy(getMusicAnalyser(), state.musicOn);
   if (themeTransition.active) themeTransition.t += dt;
   // Animation steps are clamped. The 20 fps budget needs actual frame intervals.
