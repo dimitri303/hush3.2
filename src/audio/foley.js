@@ -34,6 +34,13 @@ export function createFoley(ctx) {
     const [, level, position] = FOLEY[key];
     const when = ctx.currentTime + at;
     g.gain.value = level * (spatial?.gain ?? 1);
+    // Some recordings stop on a non-zero sample (lamp, TV on): a short fade
+    // at the end of a one-shot avoids a click.
+    const ends = when + (buffer.duration - Math.min(offset, buffer.duration)) / rate;
+    if (!spatial && buffer.duration > 0.1) {
+      g.gain.setValueAtTime(g.gain.value, Math.max(when, ends - 0.03));
+      g.gain.linearRampToValueAtTime(0, ends);
+    }
     const filter = spatial ? ctx.createBiquadFilter() : null;
     if (filter) {
       filter.type = 'lowpass'; filter.frequency.value = spatial.cutoff;

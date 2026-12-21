@@ -69,11 +69,38 @@ test('consecutive flying vehicles vary the recording and distance is bounded', (
 test('street tyre pass follows shared street traffic and stops as the pass ends', () => {
   const tracker = createCitySoundTracker(() => 0), playback = mockPlayback();
   tracker.tick({now: 0, enabled: true}, playback);
-  const pass = {p: 0.08, x: 0.37, dir: 1, speed: 0.2};
+  const pass = {p: 0.2, x: 0.37, dir: 1, speed: 0.2};
   tracker.tick({now: 31, enabled: true, passes: [pass]}, playback);
   assert.equal(playback.log.at(-1)[1].key, 'streetPass');
   tracker.tick({now: 32, enabled: true, passes: []}, playback);
   assert.equal(playback.log.at(-1)[0], 'stop');
+});
+
+test('the loudest part of the tyre pass meets the middle of the light sweep', () => {
+  for (const speed of [0.1, 0.17, 0.25]) {
+    const tracker = createCitySoundTracker(() => 0), playback = mockPlayback();
+    tracker.tick({now: 0, enabled: true}, playback);
+    const pass = {p: 0, x: 0.4, dir: 1, speed};
+    for (let now = 31; !playback.log.length && pass.p < 1; now += 0.1) {
+      pass.p += speed * 0.1;
+      tracker.tick({now, enabled: true, passes: [pass]}, playback);
+    }
+    const cue = playback.log[0][1];
+    // Seconds into the recording when the sweep is at its brightest
+    const at = (0.5 - cue.begin) / (cue.end - cue.begin) * cue.duration;
+    assert.ok(Math.abs(at - 0.27 * cue.duration) < 0.3, `speed ${speed}: peak at ${at.toFixed(2)}s`);
+    assert.ok(cue.rate >= 0.9 && cue.rate <= 1.2);
+  }
+});
+
+test('sirens play close to their recorded pitch whatever the event length', () => {
+  for (const dur of [16, 24]) for (const r of [0, 0.99]) {
+    const tracker = createCitySoundTracker(() => r), playback = mockPlayback();
+    tracker.tick({now: 0, enabled: true, response: {t: 1, dur}}, playback);
+    const cue = playback.log.find(x => x[0] === 'start')[1];
+    assert.ok(cue.rate >= 0.94 && cue.rate <= 1.06, `rate ${cue.rate}`);
+    assert.ok(cue.end <= 0.96 && cue.end > cue.begin);
+  }
 });
 
 test('flight movement advances once in shared simulation and disabling clears it', () => {
@@ -100,7 +127,7 @@ test('samples decode once, route to the chosen bus, replace a group and clean up
   const { createFoley } = await import('../src/audio/foley.js');
   const oldFetch = globalThis.fetch;
   const sources = [];
-  const param = () => ({ value: 0, cancelScheduledValues() {}, setTargetAtTime() {}, linearRampToValueAtTime() {} });
+  const param = () => ({ value: 0, cancelScheduledValues() {}, setTargetAtTime() {}, setValueAtTime() {}, linearRampToValueAtTime() {} });
   const node = () => ({ target: null, connect(n) { this.target = n; }, disconnect() { this.target = null; } });
   const ctx = {
     state: 'running', currentTime: 1,
