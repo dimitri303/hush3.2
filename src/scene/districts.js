@@ -18,11 +18,12 @@ export function campaignAt(screen, hour, seconds) {
   switch (screen) {
     case 0: // The Exchange leases its screen to the flats after the offices close.
       if (h >= 1 && h < 6) return DARK;
-      if (slot % 4 === 2) return 11;
+      // The moving spots open each rotation, so every clip is reached within minutes.
+      if (slot % 4 === 0) return 11;
       return (slot + (h >= 17 && h < 22 ? 1 : 0)) % 2 ? 2 : 1;
     case 1: // Fashion photographs share the square sign with the painted fish.
       if (h >= 2 && h < 9) return DARK;
-      return [5, ORIGINAL, 10][slot % 3];
+      return [10, 5, ORIGINAL][slot % 3];
     case 2:
       if (h >= 2 && h < 7) return DARK;
       if (h >= 7 && h < 19) return ORIGINAL;

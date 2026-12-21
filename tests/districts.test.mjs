@@ -77,3 +77,15 @@ test('sign fades settle on the right artwork and stop lighting the room after cl
     assert.equal(light.title,'original');
   } finally {delete images.campaigns;}
 });
+test('every video spot is booked within the first few minutes after loading', () => {
+  for (const h of [9.5, 13, 18, 22]) {
+    const first = {};
+    for (let t = 0; t < 240; t += 1)
+      for (let i = 0; i < 4; i++) {
+        const id = campaignAt(i, h, t);
+        if ([4, 10, 11, 12].includes(id) && first[id] == null) first[id] = t;
+      }
+    assert.deepEqual(Object.keys(first).map(Number).sort((a, b) => a - b), [4, 10, 11, 12], 'hour ' + h);
+    assert.ok(first[10] === 0 && first[11] === 0 && first[4] === 0, 'hour ' + h);
+  }
+});
