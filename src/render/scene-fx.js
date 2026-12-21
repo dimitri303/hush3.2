@@ -46,6 +46,7 @@ export const FX_LIST = [
   ['rareEvents', 'RARE EVENTS'],
   ['roomSounds', 'SILL DRIPS'],
   ['objectSounds', 'OBJECT SOUNDS'],
+  ['citySoundEvents', 'DISTANT CITY SOUNDS'],
 ];
 
 export const fxSettings = Object.fromEntries(FX_LIST.map(([k]) => [k, !['lowPower','dimIdle'].includes(k)]));
@@ -150,29 +151,14 @@ export function drawSearchlights(cx, x, y, w, h) {
 }
 
 // ── Flying cars (in front of the distant city) ──────────────────────────
-const cars = [];
-let _nextCar = 1.5;
 export function drawFlyingCars(cx, x, y, w, h, dt) {
-  if (!fxSettings.flyingCars) { cars.length = 0; return; }
-  _nextCar -= dt;
-  if (_nextCar <= 0 && cars.length < 3) {
-    const dir = Math.random() < 0.5 ? 1 : -1;
-    const lane = Math.random();
-    cars.push({
-      x: dir > 0 ? -0.05 : 1.05, dir,
-      y: 0.14 + lane * 0.36, size: 1.1 + (1 - lane) * 1.2,
-      spd: rand(0.018, 0.04) * (0.6 + (1 - lane) * 0.6),
-      bob: rand(0, 6), col: Math.random() < 0.3 ? '255,90,200' : '120,220,255',
-    });
-    _nextCar = rand(5, 16);
-  }
+  if (!fxSettings.flyingCars || !env) return;
+  const cars = env.airCars;
   const tp = timeProfile();
   const glow = 0.45 + 0.55 * (tp.night + tp.sunset * 0.5);
   cx.save();
   for (let i = cars.length - 1; i >= 0; i--) {
     const c = cars[i];
-    c.x += c.spd * c.dir * dt;
-    if (c.x < -0.08 || c.x > 1.08) { cars.splice(i, 1); continue; }
     const px = x + c.x * w, py = y + c.y * h + Math.sin(state.t * 0.9 + c.bob) * 2;
     const s = c.size;
     // trail
