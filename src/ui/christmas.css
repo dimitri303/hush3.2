@@ -14,7 +14,7 @@
 #christmasPanel :is(button,select){font:inherit;border:1px solid #ffffff23;color:#e8e4e2;background:#26242d;padding:7px;border-radius:5px;cursor:pointer}
 #christmasPanel button:hover,#christmasPanel button[aria-pressed=true]{background:#543629;color:#ffe0a7;border-color:#cf9f60aa}
 #christmasPanel .circuits{margin:16px 0 11px;gap:4px}
-#christmasPanel .circuits button{flex:1}
+#christmasPanel .circuits button{flex:1;padding:8px 4px;font-size:12px}
 #christmasPanel label{margin-top:10px;min-height:28px}
 #christmasPanel select{width:168px}
 #christmasPanel input[type=range]{width:46%;margin-left:auto;cursor:pointer}

@@ -45,8 +45,8 @@ export function createChristmas(showLabel,leaveFocus){
     settings.season=b.dataset.season;save();syncSeason();
   });
   function sync(){
-    const s=settings.strings[group===3?0:group];
-    const mixed=k=>group===3 && settings.strings.some(v=>v[k]!==s[k]);
+    const s=settings.strings[group===groups.length?0:group];
+    const mixed=k=>group===groups.length && settings.strings.some(v=>v[k]!==s[k]);
     panel.querySelectorAll('[data-group]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.group===group));
     const power=q('#lightPower');
     power.textContent=mixed('power')?'Switch all on':s.power?'Power · On':'Power · Off';
@@ -70,9 +70,9 @@ export function createChristmas(showLabel,leaveFocus){
       q('#'+k).value=s[k];
       q('output[for='+k+']').textContent=mixed(k)?'Mix':s[k]+'%';
     }
-    q('#lightReset').textContent=group===3?'Reset all':'Reset group';
+    q('#lightReset').textContent=group===groups.length?'Reset all':'Reset group';
     q('#lightNote').textContent=matchMedia('(prefers-reduced-motion: reduce)').matches?'Reduced motion · steady':
-      group===3?'Edits apply to every set':s.mode==='Music Reactive'?'Follows hi-fi audio':'Saved automatically';
+      group===groups.length?'Edits apply to every set':s.mode==='Music Reactive'?'Follows hi-fi audio':'Saved automatically';
   }
   function change(k,v){
     edit(settings.strings,group,k,v);
@@ -80,7 +80,7 @@ export function createChristmas(showLabel,leaveFocus){
     sync();save();
   }
   panel.querySelectorAll('[data-group]').forEach(b=>b.onclick=()=>{group=+b.dataset.group;sync();});
-  q('#lightPower').onclick=()=>change('power',group===3?!settings.strings.every(s=>s.power):!settings.strings[group].power);
+  q('#lightPower').onclick=()=>change('power',group===groups.length?!settings.strings.every(s=>s.power):!settings.strings[group].power);
   q('#lightReset').onclick=()=>change('reset');
   for(const k of ['palette','mode','bulb'])q('#'+k).onchange=e=>change(k,e.target.value);
   for(const k of ranges)q('#'+k).oninput=e=>change(k,+e.target.value);
@@ -96,6 +96,10 @@ export function createChristmas(showLabel,leaveFocus){
   };
   syncSeason();
   return {
+    get enabled(){return enabled;},
+    city(c,dt,reduced,energy,lowPower,night,cut){
+      if(enabled)renderer.city(c,dt,reduced,energy,lowPower,night,cut);
+    },
     draw(c,dt,reduced,energy,time,lowPower){
       if(settings.season==='Automatic' && time>=checkAt){checkAt=time+60;syncSeason();}
       if(enabled)renderer.draw(c,dt,reduced,energy,lowPower);

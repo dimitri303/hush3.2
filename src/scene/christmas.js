@@ -1,4 +1,4 @@
-export const groups = ['Tree', 'Window', 'Garland'];
+export const groups = ['Tree', 'Window', 'Garland', 'City'];
 export const palettes = {
   'Vintage Christmas': ['#ff3923','#ffad37','#00ca79','#408bff','#ffca67'],
   'Warm White': ['#ffbe69','#ffcf87','#ffb561'],
@@ -13,8 +13,8 @@ export const modes = ['Steady On','Twinkle','Slow Glow','Sequential','Chasing','
   'Alternating','Colour Fade','Combination','Music Reactive'];
 export const key = 'hush.christmas.v1';
 export function defaults(i) {
-  return {power:true, palette:i ? 'Warm White' : 'Vintage Christmas', custom:[...palettes.Custom],
-    mode:['Twinkle','Steady On','Slow Glow'][i], brightness:[85,55,40][i], speed:[35,35,22][i],
+  return {power:true, palette:i===3 ? 'Champagne' : i ? 'Warm White' : 'Vintage Christmas', custom:[...palettes.Custom],
+    mode:['Twinkle','Steady On','Slow Glow','Twinkle'][i], brightness:[85,55,40,76][i], speed:[35,35,22,24][i],
     glow:65, saturation:90, bulb:'Incandescent'};
 }
 export function restore(data) {
@@ -39,7 +39,7 @@ export function inSeason(season,date=new Date()){
 }
 export function edit(strings,group,field,value) {
   strings.forEach((s,i)=>{
-    if(group!==i && group!==3) return;
+    if(group!==i && group!==groups.length) return;
     if(field==='reset') strings[i]=defaults(i);
     else if(field==='custom') {s.custom[value.index]=value.colour; s.palette='Custom';}
     else s[field]=value;

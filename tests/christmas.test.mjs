@@ -11,7 +11,7 @@ test('season is opt-in and automatic covers Christmas and Twelfth Night',()=>{
     assert.equal(inSeason('Christmas 1985',when),true);
   }
 });
-test('the three controllers stay independent through edits, saving and reset',()=>{
+test('the four controllers stay independent through edits, saving and reset',()=>{
   const s=restore({season:'Christmas 1985'});
   const original=restore(null).strings;
   edit(s.strings,0,'power',false);
@@ -20,14 +20,14 @@ test('the three controllers stay independent through edits, saving and reset',()
   assert.equal(s.strings[0].mode,'Twinkle');
   assert.equal(s.strings[1].power,true);
   assert.deepEqual(s.strings[2],original[2]);
-  edit(s.strings,3,'speed',10);
+  edit(s.strings,4,'speed',10);
   assert.ok(s.strings.every(g=>g.speed===10));
   assert.equal(s.strings[0].power,false);
   assert.deepEqual(restore(JSON.parse(JSON.stringify(s))),s);
   edit(s.strings,0,'reset');
   assert.deepEqual(s.strings[0],original[0]);
   assert.equal(s.strings[1].speed,10);
-  edit(s.strings,3,'reset');
+  edit(s.strings,4,'reset');
   assert.deepEqual(s.strings,original);
 });
 test('invalid settings are ignored and ranges bounded',()=>{
