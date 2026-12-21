@@ -88,7 +88,7 @@ export function drawCampaign(ctx, q, b, i, env, settings, intensity, light) {
   ctx.clip();
   ctx.globalCompositeOperation = 'source-over';
   const opacity = id => id === DARK ? 0.96 : Math.min(0.98, 0.86 + intensity * 0.13);
-  if (mix < 1) drawTile(ctx, old, q, b, img, opacity(old) * (next === ORIGINAL ? 1 - mix : Math.min(1, (1 - mix) * 4)),env.december);
+  if (mix < 1) drawTile(ctx, old, q, b, img, opacity(old) * (next === ORIGINAL ? 1 - mix : Math.min(1, (1 - mix) * 4)),env.december,signs.frame(i,old,{leaving:true}));
   drawTile(ctx, next, q, b, img, opacity(next) * mix,env.december,mix===1 ? signs.frame(i,next) : null);
   ctx.globalCompositeOperation = 'screen';
   ctx.fillStyle = colour;

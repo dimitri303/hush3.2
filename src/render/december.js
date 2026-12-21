@@ -68,7 +68,7 @@ export function drawTowerPoster(ctx,ad,events,night,intensity,reduced){
   ctx.globalCompositeOperation="source-over";ctx.globalAlpha=alpha;
   ctx.drawImage(ad.art[ad.slot],0,0,82,141);
   if(coat && age>=2 && age<32){
-    const video=signs.frame('tower','coat',32-age);
+    const video=signs.frame('tower','coat',{left:32-age});
     if(video){
       ctx.save();
       const fade=movingImage(ctx,video,0,0,82,110);
