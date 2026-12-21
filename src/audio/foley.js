@@ -18,13 +18,35 @@ export const FOLEY = {
 export function createFoley(ctx) {
   const buffers = new Map();
   const active = new Map();
-  const loading = Promise.allSettled(Object.entries(FOLEY).map(async ([key, [url]]) => {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error('Foley HTTP ' + res.status);
-    buffers.set(key, await ctx.decodeAudioData(await res.arrayBuffer()));
+  const pending = new Map();  // key → decode still in flight
+  const deferred = new Map(); // group → a play asked for before its sample was ready
+  const clock = () => globalThis.performance?.now?.() ?? Date.now();
+  const loading = Promise.allSettled(Object.entries(FOLEY).map(([key, [url]]) => {
+    const job = (async () => {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Foley HTTP ' + res.status);
+      buffers.set(key, await ctx.decodeAudioData(await res.arrayBuffer()));
+    })();
+    pending.set(key, job);
+    return job.finally(() => pending.delete(key));
   }));
-  function play(key, dest, { group = key, moving = false, at = 0, direction = 1, spatial = null, rate = 1, offset = 0 } = {}) {
+  function play(key, dest, opts = {}) {
+    const { group = key, moving = false, at = 0, direction = 1, spatial = null, rate = 1, offset = 0 } = opts;
     const buffer = buffers.get(key);
+    // The samples only start loading with the audio, so the first switch
+    // usually comes before they are decoded. Wait briefly for this one rather
+    // than fall back to the synthesised sound; drop it if it is late.
+    if (!buffer && dest && pending.has(key)) {
+      stop(group);
+      const token = {}, asked = clock();
+      deferred.set(group, token);
+      pending.get(key).then(() => {
+        if (deferred.get(group) !== token) return;
+        deferred.delete(group);
+        if (clock() - asked < 600) play(key, dest, opts);
+      }, () => { if (deferred.get(group) === token) deferred.delete(group); });
+      return true;
+    }
     if (!buffer || !dest || ctx.state !== 'running') return false;
     stop(group);
     const src = ctx.createBufferSource();
@@ -62,6 +84,7 @@ export function createFoley(ctx) {
     return true;
   }
   function stop(group) {
+    deferred.delete(group);
     const voice = active.get(group);
     if (!voice) return;
     active.delete(group);
@@ -78,5 +101,5 @@ export function createFoley(ctx) {
     voice.pan?.pan.setTargetAtTime(spatial.pan, t, 0.12);
     voice.filter.frequency.setTargetAtTime(spatial.cutoff, t, 0.14);
   }
-  return { play, stop, updateSpatial, loading, isPlaying: (group) => active.has(group) };
+  return { play, stop, updateSpatial, loading, isPlaying: (group) => active.has(group) || deferred.has(group) };
 }

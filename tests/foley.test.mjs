@@ -162,3 +162,33 @@ test('samples decode once, route to the chosen bus, replace a group and clean up
     assert.equal(samples.play('lamp', room), false);
   } finally { globalThis.fetch = oldFetch; }
 });
+
+test('a sound asked for while its sample is still loading plays once it arrives, unless stopped or late', async () => {
+  const { createFoley } = await import('../src/audio/foley.js');
+  const oldFetch = globalThis.fetch;
+  const started = [];
+  const param = () => ({ value: 0, cancelScheduledValues() {}, setTargetAtTime() {}, setValueAtTime() {}, linearRampToValueAtTime() {} });
+  const node = () => ({ connect() {}, disconnect() {} });
+  const ctx = {
+    state: 'running', currentTime: 0,
+    decodeAudioData: async () => ({ duration: 1 }),
+    createGain: () => ({ ...node(), gain: param() }),
+    createBiquadFilter: () => ({ ...node(), frequency: param(), Q: param() }),
+    createStereoPanner: () => ({ ...node(), pan: param() }),
+    createBufferSource: () => ({ ...node(), playbackRate: param(), start() { started.push(this.buffer); }, stop() {} }),
+  };
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  globalThis.fetch = async () => { await gate; return { ok: true, arrayBuffer: async () => new ArrayBuffer(8) }; };
+  try {
+    const samples = createFoley(ctx), room = {};
+    assert.equal(samples.play('lamp', room), true);          // waits for the sample
+    assert.equal(samples.isPlaying('lamp'), true);
+    assert.equal(samples.play('tvOn', room, {group: 'tv'}), true);
+    samples.stop('tv');                                      // switched back off before it loaded
+    release();
+    await samples.loading;
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(started.length, 1, 'only the lamp plays');
+  } finally { globalThis.fetch = oldFetch; }
+});
