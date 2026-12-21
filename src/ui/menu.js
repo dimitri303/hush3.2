@@ -132,6 +132,8 @@ export function createMenu({ state, UI, updateUiState, showLabel, onAudioInterac
     const tag = document.activeElement?.tagName;
     if (tag === 'INPUT' && document.activeElement.type !== 'range') return;
     if (tag === 'TEXTAREA' || tag === 'SELECT') return;
+    // The Christmas lights editor is a modal dialog: leave its keys (Esc closes it) alone.
+    if (document.querySelector('dialog[open]')) return;
     if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
       toggle();
