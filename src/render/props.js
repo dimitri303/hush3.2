@@ -371,7 +371,7 @@ export function drawTV() {
     g.addColorStop(0, `rgba(${col},.10)`);
     g.addColorStop(1, 'transparent');
     cx.fillStyle = g;
-    cx.fillRect(s.x - 60, s.y - 20, s.w + 120, s.h + 120);
+    cx.fillRect(s.x + s.w * 0.5 - 100, s.y + s.h * 1.3 - 100, 200, 200); // the gradient's whole outer circle
   }
 }
 
@@ -656,7 +656,7 @@ export function drawCube() {
   glow.addColorStop(0, th.glow(0.10 + state.holoPulse * 0.14));
   glow.addColorStop(1, 'transparent');
   cx.fillStyle = glow;
-  cx.fillRect(cx0 - glowR, cy0 - r.h * 0.15, glowR * 2, r.h * 1.35);
+  cx.fillRect(cx0 - glowR, glowY - glowR, glowR * 2, glowR * 2); // whole circle: a shorter box left hard edges
 
   // Broader diffuse base glow pooling on the table surface beneath the emitter
   const baseGlowR = r.w * 1.85;
@@ -668,7 +668,13 @@ export function drawCube() {
   cx.save();
   cx.globalCompositeOperation = 'screen';
   cx.fillStyle = baseGlow;
-  cx.fillRect(cx0 - baseGlowR, tableY - baseGlowR * 0.18, baseGlowR * 2, baseGlowR * 0.38);
+  // A flattened ellipse holding the whole gradient (the old thin box cut it
+  // with hard top and bottom edges across the table).
+  cx.translate(cx0, tableY);
+  cx.scale(1, 0.19);
+  cx.beginPath(); cx.arc(0, 0, baseGlowR, 0, Math.PI * 2);
+  cx.translate(-cx0, -tableY);
+  cx.fill();
   cx.restore();
 }
 
@@ -691,6 +697,6 @@ export function drawReactiveLighting() {
       _gradMusicGlow.addColorStop(1, 'transparent');
     }
     cx.fillStyle = _gradMusicGlow;
-    cx.fillRect(240, 260, 560, 320);
+    cx.fillRect(240, 116, 560, 560); // the gradient's whole circle (a shorter box left hard edges)
   }
 }
