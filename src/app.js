@@ -1210,7 +1210,7 @@ function render(ts) {
   december.update(christmas.enabled && fxSettings.campaigns && cityFxSettings.enabled &&
     cityFxSettings.billboardMode==='alive' && cityFxSettings.billboardIntensity>0, env, broadcast.premiere);
   signs.begin(env.time,fxSettings.videoSigns && fxSettings.campaigns && !env.reduced &&
-    !fxSettings.lowPower && !broadcast.premiere && gfx.qualityMode!=="720p");
+    !fxSettings.lowPower && !broadcast.premiere);
   resetCtx(); drawWindowView(dt);
   signs.end();
   resetCtx(); drawForegroundFrame();
