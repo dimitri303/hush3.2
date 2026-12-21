@@ -187,7 +187,7 @@ function drawFogBanks(x,y,w,h,horizon){
   for (let i=0; i<3; i++) {
     const drift = Math.sin(state.t * (0.012 + i*0.006) + i*2.4);
     const cy = horizon + h * (i * 0.075 - 0.035);
-    cx.globalAlpha = density * (0.075 + i * 0.034);
+    cx.globalAlpha = density * (fxSettings.cinematicDetail ? [0.12,.085,.045][i] : .075+i*.034);
     cx.drawImage(bank, x + w * (-0.34 + i*0.28 + drift*0.16), cy-34, w*1.12, 72);
   }
   cx.restore();
@@ -293,6 +293,11 @@ export function drawWindowView(dt) {
   drawCityOccupancy(cx, images.cityNight, dt, nightF);
   winterSkyline(cx,dt,nightF);
   if (!cityDiag.noAtmosphere) drawNearMist(cx,x,y,w,h);
+  // Let moving traffic, signs and nearer street detail sit in front of the
+  // receding mist. Reuse the existing bank rather than adding another pass.
+  if (!cityDiag.noAtmosphere && fxSettings.cinematicDetail) {
+    cx.save(); cx.globalAlpha=_atmMult; drawFogBanks(x,y,w,h,horizon); cx.restore();
+  }
   drawTrains(cx, x, y, w, h, nightF);
   if (!cityDiag.noAtmosphere) { cx.save(); cx.globalAlpha=_atmMult; drawCityTimeAtmosphere(x,y,w,h,horizon); cx.restore(); }
   drawNeonLife(x,y,w,h);
@@ -341,7 +346,7 @@ export function drawWindowView(dt) {
   // storm lasted; lightning now comes only from the shared storm strikes.)
 
   // Fog banks between building layers
-  if (!cityDiag.noAtmosphere) { cx.save(); cx.globalAlpha=_atmMult; drawFogBanks(x,y,w,h,horizon); cx.restore(); }
+  if (!cityDiag.noAtmosphere && !fxSettings.cinematicDetail) { cx.save(); cx.globalAlpha=_atmMult; drawFogBanks(x,y,w,h,horizon); cx.restore(); }
 
   // Helicopter with searchlight
   drawHelicopter(x,y,w,h);
@@ -591,7 +596,7 @@ function drawNeonLife(x, y, w, h) {
     const t = state.t;
     const breathe = 0.55 + 0.35 * Math.sin(t * 0.38 + n.ph)
                        + 0.10 * Math.sin(t * 1.12 + n.ph * 1.7);
-    const flicker = Math.sin(t * 7.4 + n.ph) > 0.91
+    const flicker = !fxSettings.cinematicDetail && Math.sin(t * 7.4 + n.ph) > 0.91
       ? 0.3 + Math.random() * 0.4
       : 1.0;
     const alpha = breathe * flicker * intensity;
@@ -810,7 +815,7 @@ function drawCityDepthGrade(x,y,w,h,horizon, bloomMult=1){
   cx.save(); cx.beginPath(); cx.rect(x,y,w,h); cx.clip();
   const base=cx.createLinearGradient(0,horizon-h*.18,0,y+h);
   base.addColorStop(0,'rgba(255,255,255,0)');
-  base.addColorStop(0.55,`rgba(120,70,160,${0.06+tp.sunset*.06+tp.night*.12})`);
+  base.addColorStop(0.55,`rgba(120,70,160,${(0.06+tp.sunset*.06+tp.night*.12)*(fxSettings.cinematicDetail?.72:1)})`);
   base.addColorStop(1,`rgba(8,4,18,${0.22+tp.night*.18})`);
   cx.fillStyle=base; cx.fillRect(x,y,w,h);
   cx.globalCompositeOperation='screen';
@@ -826,7 +831,7 @@ function drawCityDepthGrade(x,y,w,h,horizon, bloomMult=1){
 
 export function drawForegroundFrame() {
   const t = state.t;
-  const pulse = 0.94 + Math.sin(t * 1.4) * 0.06;
+  const pulse = fxSettings.cinematicDetail ? .81 : 0.94 + Math.sin(t * 1.4) * 0.06;
 
   const { x, y, w, h } = layout.win;
   const left = x;

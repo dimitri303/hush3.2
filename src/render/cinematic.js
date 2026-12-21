@@ -5,6 +5,7 @@
 import { masterScale } from './mastering.js';
 import { clamp, rr } from '../core/math.js';
 import { RH, RW } from '../core/constants.js';
+import { fxSettings } from './scene-fx.js';
 import { SHOW_RACK_KNOBS } from './props.js';
 
 let gfx, layout, state, timeProfile;
@@ -130,7 +131,7 @@ export function drawTvCrtIntegrationPass() {
   if (!layout.screen) return;
 
   // Soft spill from the TV onto its casing and stand.
-  if (state.tvOn) {
+  if (state.tvOn && !fxSettings.cinematicDetail) {
     const go = layout.tvGlowOrigin;
     const gs = layout.tvGlowSpill;
     const spillR = Math.hypot(gs.x - go.x, gs.y - go.y) * 1.6;
@@ -177,7 +178,7 @@ export function drawWindowGlassRichnessPass() {
   cx.globalCompositeOperation = 'screen';
 
   // Interior reflection hints: lamp on left, TV on right.
-  if (state.lampOn) {
+  if (state.lampOn || (fxSettings.cinematicDetail && state.lampGlow > .01)) {
     if (!_gradWinRichLamp) {
       _gradWinRichLamp = cx.createRadialGradient(
         r.x + r.w * 0.13, r.y + r.h * 0.68, 0,
@@ -187,7 +188,9 @@ export function drawWindowGlassRichnessPass() {
       _gradWinRichLamp.addColorStop(1, 'rgba(0,0,0,0)');
     }
     cx.fillStyle = _gradWinRichLamp;
+    cx.globalAlpha = fxSettings.cinematicDetail ? (state.lampGlow ?? Number(state.lampOn)) * (1-state.winAnim) : 1;
     cx.fillRect(r.x, r.y, r.w, r.h);
+    cx.globalAlpha=1;
   }
 
   if (state.tvOn) {
@@ -200,7 +203,9 @@ export function drawWindowGlassRichnessPass() {
       _gradWinRichTv.addColorStop(1, 'rgba(0,0,0,0)');
     }
     cx.fillStyle = _gradWinRichTv;
+    cx.globalAlpha = fxSettings.cinematicDetail ? (1-state.winAnim)*.55 : 1;
     cx.fillRect(r.x, r.y, r.w, r.h);
+    cx.globalAlpha=1;
   }
 
   // Soft top/bottom glass thickness.

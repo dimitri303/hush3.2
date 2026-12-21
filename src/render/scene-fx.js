@@ -1,3 +1,4 @@
+import { flightGlint, softPool, quantizedColour } from './detail.js';
 import { masterScale } from './mastering.js';
 import { paneTravel } from '../scene/weather-motion.js';
 // v3.1: optional scene effects, each switchable in Settings → Effects.
@@ -38,6 +39,7 @@ export const FX_LIST = [
   ['neonSpill', 'NEON ON ROOM'],
   ['filmGrain', 'FILM GRAIN'],
   ['mastering', 'CINEMATIC MASTERING'],
+  ['cinematicDetail', 'CINEMATIC DETAIL'],
   ['glassReflect', 'ROOM IN GLASS'],
   ['condensation', 'CONDENSATION'],
   ['broadcasts', 'CITY BROADCASTS'],
@@ -585,6 +587,13 @@ export function drawRoomFx(cx, RW, RH, dt) {
       const s = layout.screen;
       cx.save();
       cx.globalCompositeOperation = 'screen';
+      if (fxSettings.cinematicDetail) {
+        const col=quantizedColour(L.r,L.g,L.b);
+        // Correctly anchored to the set and stand, not a blanket of light.
+        softPool(cx,s.x+s.w*.5,s.y+s.h+9,119,44,col,a*.85);
+        softPool(cx,s.x+s.w*.5-60,s.y+s.h+36,166,43,col,a*.38);
+        softPool(cx,s.x-37,s.y+s.h*.5,48,77,col,a*.27);
+      } else {
       const g = cx.createRadialGradient(s.x + s.w / 2, s.y + s.h / 2, 20, o.x, o.y + 40, 480);
       g.addColorStop(0, `rgba(${L.r},${L.g},${L.b},${a})`);
       g.addColorStop(0.45, `rgba(${L.r},${L.g},${L.b},${a * 0.4})`);
@@ -594,6 +603,7 @@ export function drawRoomFx(cx, RW, RH, dt) {
       // a visible horizontal edge across the window).
       const top = o.y + 40 - 480;
       cx.fillRect(o.x - 520, top, 1040, RH - top);
+      }
       cx.restore();
     }
   }
@@ -622,6 +632,7 @@ export function drawRoomFx(cx, RW, RH, dt) {
 // Elliptical pools taper to zero at the bounds, including on the brass edges.
 function pool(cx, x, y, rx, ry, colour, amount, angle = 0) {
   if (amount < 0.001) return;
+  if (fxSettings.cinematicDetail) return softPool(cx,x,y,rx,ry,colour,amount,angle);
   cx.save();
   cx.translate(x, y);
   if (angle) cx.rotate(angle);
@@ -636,12 +647,24 @@ function pool(cx, x, y, rx, ry, colour, amount, angle = 0) {
 }
 
 function drawPassingLight(cx) {
-  if (!fxSettings.passingLight || !env || env.reduced || !env.passing.length) return;
+  if (!fxSettings.passingLight || !env || env.reduced) return;
   const tp = timeProfile();
   const dark = Math.max(0, tp.night + tp.sunset * 0.4 - tp.day * 0.5);
   if (dark < 0.05) return;
   cx.save();
   cx.globalCompositeOperation = 'screen';
+  if (fxSettings.cinematicDetail && fxSettings.flyingCars) {
+    const w = layout.win;
+    for (const car of env.airCars) {
+      const {x, level} = flightGlint(car,dark);
+      if (level < .002) continue;
+      const pos = w.x+w.w*x;
+      const col = 'rgb('+car.col+')';
+      // Sill and lintel, not the entire room; all motion comes from the car.
+      softPool(cx,pos,w.y+w.h+5,96,10,col,level);
+      softPool(cx,pos,w.y-5,124,12,col,level*.65);
+    }
+  }
   for (const p of env.passing) {
     const k = p.dir > 0 ? p.p : 1 - p.p;
     const light = p.a * Math.sin(Math.PI * p.p) * dark;
@@ -671,7 +694,7 @@ function drawNeonSpill(cx, RW, RH) {
     for (const key of ['r', 'g', 'b', 'level']) c[key] += (b[key] - c[key]) * blend;
     const a = c.level * dark;
     if (a < 0.01) continue;
-    const colour = 'rgb(' + Math.round(c.r) + ',' + Math.round(c.g) + ',' + Math.round(c.b) + ')';
+    const colour = fxSettings.cinematicDetail ? quantizedColour(c.r,c.g,c.b) : 'rgb(' + Math.round(c.r) + ',' + Math.round(c.g) + ',' + Math.round(c.b) + ')';
     const offset = b.x - RW / 2;
     pool(cx, b.x, 666, 305, 33, colour, a * 0.13);
     pool(cx, RW / 2 + offset * 1.32, 804, 310, 74, colour, a * 0.043);
@@ -721,5 +744,10 @@ function drawLightningRoom(cx, RW, RH, win) {
   cx.drawImage(img, win.x - 120 + shift, 760, win.w + 240, 300);
   cx.globalAlpha = 0.16 * k;
   cx.drawImage(img, win.x + 60 - shift * 0.5, 0, win.w - 120, 150);
+  if (fxSettings.cinematicDetail) {
+    softPool(cx,ox,win.y+win.h+3,win.w*.27,17,'#cddcff',k*.25);
+    const jamb = sx < .5 ? win.x : win.x+win.w;
+    softPool(cx,jamb,win.y+win.h*.5,23,win.h*.48,'#cddcff',k*.18);
+  }
   cx.restore();
 }

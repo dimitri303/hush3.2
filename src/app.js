@@ -1,3 +1,4 @@
+import { themeVeil } from './render/detail.js';
 import { signs } from './render/sign-video.js';
 import { createDecemberCampaign,drawTowerPoster } from './render/december.js';
 import { createChristmas } from './ui/christmas.js';
@@ -412,7 +413,7 @@ const state = createState();
 const envDebug = { hourOverride: null, showCityLife: false, eventsPaused: false };
 const env = createEnvironment({
   seed: (Date.now() / 1000) | 0,
-  onThunder: ({ delay, near }) => triggerThunder({ delay, near, windowOpen: state.winAnim > 0.5 }),
+  onThunder: ({ delay, near, x }) => triggerThunder({ delay, near, x, windowOpen: state.winAnim }),
 });
 import { distantPop } from './audio/engine.js';
 import { tune, premiereAt, broadcast } from './scene/media.js';
@@ -1052,7 +1053,7 @@ function updateParticles(dt) {
     const prev = state.lampLevel ?? target;
     const lv = settle(prev, target, dt, state.lampOn ? 3.2 : 2.2, prefersReducedMotion());
     state.lampLevel = lv;
-    state.lampGlow = state.lampOn && lv < 0.85 && !prefersReducedMotion()
+    state.lampGlow = !fxSettings.cinematicDetail && state.lampOn && lv < 0.85 && !prefersReducedMotion()
       ? lv * (0.82 + 0.18 * Math.sin(state.t * 47) * Math.sin(state.t * 13))
       : lv;
   }
@@ -1387,8 +1388,9 @@ function applyTheme(newTheme) {
   if (state.theme === newTheme) return;
   state.theme = newTheme;
   state.holoPulse = 1;
-  themeTransition.active = true;
+  themeTransition.active = !prefersReducedMotion();
   themeTransition.t = 0;
+  themeTransition.dur = fxSettings.cinematicDetail ? .72 : .44;
   updateUiState();
 }
 
@@ -1404,6 +1406,12 @@ function drawThemeTransitionOverlay() {
   cx.save();
   cx.globalCompositeOperation = 'source-over';
 
+  if (fxSettings.cinematicDetail) {
+    cx.globalAlpha = themeVeil(p);
+    cx.fillStyle = '#100d18'; cx.fillRect(0,0,RW,RH);
+    cx.restore();
+    return;
+  }
   // Phase 1 — dim: rises to peak at p=0.22, gone by p=0.56
   const dimAlpha = p < 0.22
     ? (p / 0.22) * 0.38
@@ -1788,7 +1796,7 @@ window.addEventListener('keydown', (e) => {
 // Measurement hook for the browser perf script (scripts/perf.mjs): render work
 // per frame is only recorded while _probe.on is set, so normal use pays nothing.
 const _probe = { on: false, work: [], frames: 0, totalWork: 0 };
-window.__hush = { replay, broadcast, state, gfx, updateUiState, probe: _probe, env, events, envDebug, glassDebug, glassStats, envAudioDebug, audio: getAudioBuses, signStats: signs.stats };
+window.__hush = { fxSettings, replay, broadcast, state, gfx, updateUiState, probe: _probe, env, events, envDebug, glassDebug, glassStats, envAudioDebug, audio: getAudioBuses, signStats: signs.stats };
 
 // snow + rain seeded at module level
 loadAssets(UI);

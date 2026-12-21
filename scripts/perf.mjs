@@ -43,6 +43,7 @@ const SCENES = {
 };
 const only = process.env.SCENES ? process.env.SCENES.split(',') : null;
 const mastering = process.env.MASTERING !== 'off';
+const cinematicDetail = process.env.DETAIL !== 'off';
 const fpsCap = process.env.FPS === '30' ? 30 : 60;
 // PASSES=off turns the nine post passes off, so the cost of scene drawing
 // (where this work adds code) is not hidden by their CPU blur in a GPU-less container.
@@ -62,7 +63,7 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 await page.route('https://api.open-meteo.com/**', (r) => r.fulfill({ json: { current: { weather_code: 61 } } }));
 await page.route('https://ice*.somafm.com/**', (r) => r.abort());
-await page.addInitScript(({ mastering, fpsCap }) => {
+await page.addInitScript(({ mastering, cinematicDetail, fpsCap }) => {
   // Seeded random so rain, lights and cars start the same way every run
   // Keep the environment seed stable too, including builds based on a808609.
   const now = Date.now.bind(Date), epoch = now();
@@ -71,8 +72,8 @@ await page.addInitScript(({ mastering, fpsCap }) => {
   Math.random = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
   localStorage.setItem('hush.weatherLive', '0');
   localStorage.setItem('hush.fpsCap', String(fpsCap));
-  if (!localStorage.getItem('hush.fx.v1')) localStorage.setItem('hush.fx.v1', JSON.stringify({ mastering }));
-}, { mastering, fpsCap });
+  if (!localStorage.getItem('hush.fx.v1')) localStorage.setItem('hush.fx.v1', JSON.stringify({ mastering, cinematicDetail }));
+}, { mastering, cinematicDetail, fpsCap });
 await page.goto(BASE);
 await page.waitForSelector('#init.hide', { state: 'attached', timeout: 90000 });
 await page.waitForTimeout(5000);
@@ -83,10 +84,10 @@ for (const [name, sc] of Object.entries(SCENES)) {
   for (const q of QUALITIES) {
     // The season is read at startup. Explicitly install the per-scene options
     // before the next load instead of relying on the user's existing settings.
-    await page.evaluate(({ sc, mastering }) => {
+    await page.evaluate(({ sc, mastering, cinematicDetail }) => {
       localStorage.setItem('hush.christmas.v1', JSON.stringify({ season: sc.christmas ? 'Christmas 1985' : 'Original' }));
-      localStorage.setItem('hush.fx.v1', JSON.stringify({ mastering, videoSigns: sc.videoSigns !== false, rareEvents: false }));
-    }, { sc, mastering });
+      localStorage.setItem('hush.fx.v1', JSON.stringify({ mastering, cinematicDetail, videoSigns: sc.videoSigns !== false, rareEvents: false }));
+    }, { sc, mastering, cinematicDetail });
     await page.reload();
     await page.waitForSelector('#init.hide', { state: 'attached', timeout: 90000 });
     await page.evaluate(({ sc, q, passesOff, fpsCap }) => {
@@ -130,7 +131,7 @@ for (const [name, sc] of Object.entries(SCENES)) {
     await page.screenshot({ path: new URL(`${name}-${q}.png`, OUT).pathname });
   }
 }
-writeFileSync(new URL(`../perf-out/${label}.json`, import.meta.url), JSON.stringify({ label, secs, passesOff, mastering, fpsCap, results, errors }, null, 2));
+writeFileSync(new URL(`../perf-out/${label}.json`, import.meta.url), JSON.stringify({ label, secs, passesOff, mastering, cinematicDetail, fpsCap, results, errors }, null, 2));
 if (errors.length) console.log('page errors:', errors);
 await browser.close();
 process.exit(errors.length ? 1 : 0);

@@ -344,6 +344,16 @@ await check('Mastering is reversible, persists and keeps focus controls semantic
   await control.click();
   await page.waitForFunction(() => window.__hush.gfx.mastering);
   assert.equal(await page.locator('#musicPlay').evaluate(el=>el.tagName),'BUTTON');
+  const detail = page.locator('[data-fx="cinematicDetail"]');
+  assert.equal(await detail.getAttribute('aria-pressed'),'true');
+  await detail.click();
+  await page.waitForFunction(() => !window.__hush.fxSettings.cinematicDetail);
+  await page.reload();
+  await page.waitForSelector('#init.hide',{state:'attached'});
+  await page.keyboard.press('m');
+  assert.equal(await detail.getAttribute('aria-pressed'),'false');
+  await detail.click();
+  await page.waitForFunction(() => window.__hush.fxSettings.cinematicDetail);
   assert.deepEqual(errors,[]);
   await context.close();
 });

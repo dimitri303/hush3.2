@@ -1,3 +1,4 @@
+import { roomBalance, thunderPan } from '../render/detail.js';
 import { createFoley } from './foley.js';
 import { createCitySoundTracker } from './city-sound.js';
 import { advanceHifi, createMeters } from './hifi-motion.js';
@@ -403,7 +404,7 @@ function _noise() {
 export function triggerThunder(opts = {}) {
   if (!actx || actx.state !== 'running') return;
   const near = opts.near ?? 0.5;
-  const windowOpen = !!opts.windowOpen;
+  const open = _fx.cinematicDetail ? Math.max(0,Math.min(1,Number(opts.windowOpen)||0)) : Number(Number(opts.windowOpen)> .5);
   const intensity = 0.45 + 0.55 * near;
   const now = actx.currentTime;
   const delay = Math.min(30, opts.delay ?? (0.4 + Math.random() * 1.8));
@@ -414,17 +415,23 @@ export function triggerThunder(opts = {}) {
   const lp = actx.createBiquadFilter();
   lp.type = 'lowpass';
   lp.Q.value = 0.8;
-  const top = (windowOpen ? 520 : 260) * (0.55 + 0.6 * near);
+  const top = (260 + 260*open) * (0.55 + 0.6 * near);
   lp.frequency.setValueAtTime(top, now + delay);
   lp.frequency.exponentialRampToValueAtTime(90, now + delay + dur);
   const g = actx.createGain();
-  const peak = (windowOpen ? 0.9 : 0.55) * intensity;
+  const peak = (0.55 + .35*open) * intensity;
   g.gain.setValueAtTime(0.0001, now);
   g.gain.setValueAtTime(0.0001, now + delay);
   g.gain.exponentialRampToValueAtTime(peak, now + delay + 0.12 + Math.random() * 0.25);
   g.gain.exponentialRampToValueAtTime(peak * 0.35, now + delay + dur * 0.35);
   g.gain.exponentialRampToValueAtTime(0.0001, now + delay + dur);
-  src.connect(lp); lp.connect(g); g.connect(weatherBus);
+  src.connect(lp); lp.connect(g);
+  const pan = _fx.cinematicDetail && actx.createStereoPanner?.();
+  if (pan) {
+    pan.pan.value=thunderPan(opts.x ?? .5,near);
+    g.connect(pan).connect(weatherBus);
+  } else g.connect(weatherBus);
+  src.onended=()=>{src.disconnect();lp.disconnect();g.disconnect();pan?.disconnect?.();};
   src.start(now, Math.random() * 2);
   src.stop(now + delay + dur + 0.1);
 }
@@ -732,14 +739,15 @@ export function updateEnvironmentAudio(env, state, events) {
   _envLastT = now;
   const ease = (x) => x * x * (3 - 2 * x);
   const open = ease(Math.max(0, Math.min(1, state.winAnim || 0)));
+  const mix = _fx.cinematicDetail ? roomBalance(state,_vol) : {city:1,rain:1};
 
   // Window acoustics, following the pane as it moves
   if (lightRainFilter) {
     _setTarget(lightRainFilter.frequency, _expLerp(ENV_AUDIO.rainFreq[0], ENV_AUDIO.rainFreq[1], open), 0.1);
-    _setTarget(_rainWin.gain, _lerp(ENV_AUDIO.rainGain[0], ENV_AUDIO.rainGain[1], open), 0.1);
+    _setTarget(_rainWin.gain, _lerp(ENV_AUDIO.rainGain[0], ENV_AUDIO.rainGain[1], open)*mix.rain, _fx.cinematicDetail ? .25 : .1);
   }
   _setTarget(_cityWinLp.frequency, _expLerp(ENV_AUDIO.cityFreq[0], ENV_AUDIO.cityFreq[1], open), 0.1);
-  _setTarget(_cityWinGain.gain, _lerp(ENV_AUDIO.cityGain[0], ENV_AUDIO.cityGain[1], open), 0.1);
+  _setTarget(_cityWinGain.gain, _lerp(ENV_AUDIO.cityGain[0], ENV_AUDIO.cityGain[1], open)*mix.city, _fx.cinematicDetail ? .25 : .1);
   _setTarget(_room.outLp.frequency, _expLerp(1400, 9000, open), 0.1);
   _setTarget(_room.outG.gain, _lerp(0.35, 1, open), 0.1);
 
@@ -806,5 +814,5 @@ export function updateHifiMotion(state, dt, reduced) {
     _radioEl === _corsEl && _radioEl && !_radioEl.paused;
   const signal = (vinyl || radio) && _vol.master > 0 && _vol.music > 0;
   if (signal && !meterTap) meterTap = createMeters(actx, musicBus);
-  advanceHifi(state, dt, vinyl, signal ? meterTap : null);
+  advanceHifi(state, dt, vinyl, signal ? meterTap : null, _fx.cinematicDetail, reduced);
 }

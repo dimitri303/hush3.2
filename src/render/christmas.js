@@ -1,3 +1,4 @@
+import { fxSettings } from './scene-fx.js';
 import { winterLights } from '../scene/december.js';
 import { powerCutAt } from '../scene/districts.js';
 import { palettes,modes,pattern,groups } from '../scene/christmas.js';
@@ -119,10 +120,11 @@ function illuminate(room,line,s,delta,reduced,energy,group,lowPower,cut=null){
   const c=line.layer;
   const continuous=s.mode==='Music Reactive'||s.mode==='Chasing'||s.mode==='Sequential';
   const interval=lowPower ? .095 : continuous ? .032 : .049;
-  const refresh=cut || line.hadCut || line.dirty || line.reduced!==reduced ||
+  const refresh=cut || line.hadCut || line.dirty || line.detail!==fxSettings.cinematicDetail || line.reduced!==reduced ||
     (!line.asleep && line.age>=interval);
   if(refresh){
     line.hadCut=!!cut;
+    line.detail=fxSettings.cinematicDetail;
     line.reduced=reduced;
     c.clearRect(line.x,line.y,line.w,line.h);
     line.spill.clearRect(line.x,line.y,line.w+4,line.h+4);
@@ -186,7 +188,12 @@ function drawBulbs(c,line,s,dt,reduced,energy,group,cut){
       }else if(group===1){
         stamp(spill,paint,b.x,b.y-18,64,58,alpha*spread*.47);
         if(b.x>425)stamp(c,paint,b.x+3,b.y+9,5,6,alpha*spread*.45);
-      }else if(group===2)stamp(spill,paint,b.x,675,42,19,alpha*spread*.82);
+      }else if(group===2){
+        stamp(spill,paint,b.x,675,42,19,alpha*spread*.82);
+        // The actual garland colour grazes the rack lip below each bulb.
+        if(fxSettings.cinematicDetail && i%2===0)
+          stamp(spill,paint,b.x,693,25,5,alpha*spread*.44);
+      }
     }
     c.globalAlpha=Math.min(1,a*1.38);
     c.fillStyle=vintage?(a<.28?'#ff9d45':'#fff0c6'):'#f7ffff';

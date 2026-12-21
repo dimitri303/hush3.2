@@ -1,3 +1,4 @@
+import { pictureColour, drawSleeveWear, softPool } from './detail.js';
 // Room props: furniture, hi-fi, TV and its channels, lamp, cube, clock.
 // Split out of app.js in v3.1. Shared values arrive through init() once,
 // and per-frame values (the current canvas context, debug flags) through bindFrame().
@@ -180,7 +181,7 @@ export function drawLamp() {
   const level = state.lampGlow ?? (state.lampOn ? 1 : 0); // v3.1: warm-up / cool-down
   if (level < 0.01) return;
 
-  const p  = 0.92 + Math.sin(state.t * 11.5) * 0.035;
+  const p = fxSettings.cinematicDetail ? .95 : 0.92 + Math.sin(state.t * 11.5) * 0.035;
   const tp = timeProfile();
   const intensity = clamp(tp.night * 0.9 + tp.sunset * 0.55 + tp.day * 0.18, 0.15, 1.0) * level;
 
@@ -206,8 +207,8 @@ export function drawLamp() {
   const by = my + Math.sin(beamAngle + spread) * beamLen * 2.2;
 
   const cone = cx.createRadialGradient(mx, my, 2, mx, my, beamLen * 2.2);
-  cone.addColorStop(0,   `rgba(255,218,145,${0.38 * p * intensity})`);
-  cone.addColorStop(0.4, `rgba(255,200,120,${0.18 * p * intensity})`);
+  cone.addColorStop(0,   `rgba(255,218,145,${0.38 * p * intensity * (fxSettings.cinematicDetail ? .66 : 1)})`);
+  cone.addColorStop(0.4, `rgba(255,200,120,${0.18 * p * intensity * (fxSettings.cinematicDetail ? .66 : 1)})`);
   cone.addColorStop(1,    'rgba(255,180,90,0)');
   cx.fillStyle = cone;
   cx.beginPath();
@@ -273,6 +274,12 @@ export function drawHifiRack() {
   cx.fillText(state.musicSource === 'radio' ? getRadioStationName(state) : tr.title, disp.x + 3, disp.y + 9, disp.w - 38);
   cx.fillStyle = '#d593ff';
   cx.fillText(state.musicSource.toUpperCase(), disp.x + disp.w - 31, disp.y + 9, 29);
+  if (fxSettings.cinematicDetail) {
+    // The edge of the receiver's glass catches the warm lamp as it fades.
+    const lamp=state.lampGlow ?? Number(state.lampOn);
+    cx.globalCompositeOperation='screen';
+    softPool(cx,disp.x+disp.w*.13,disp.y+1,disp.w*.23,3,'#ffd4a0',lamp*.18);
+  }
   cx.restore();
 
   cx.fillStyle = 'rgba(98,198,255,.12)';
@@ -326,6 +333,7 @@ export function drawRecordPlayer() {
   cx.fillStyle = '#e3d6c9';
   cx.font = 'bold 7px sans-serif';
   cx.fillText(index === 3 ? 'FM' : tracks[index].title.toUpperCase(), x + 4, y + sleeve.h - 10, sleeve.w - 14);
+  if (fxSettings.cinematicDetail) drawSleeveWear(cx,sleeve.w,sleeve.h,state.lampGlow ?? Number(state.lampOn));
   cx.restore();
 }
 
@@ -363,10 +371,10 @@ export function drawTV() {
   drawTubeFinish(c, tube, state.t || 0);
   projectTube(cx, s, c.canvas);
 
-  updateTvLight();
+  updateTvLight(c.canvas);
 
   // 3. Screen glow spill onto room
-  if (state.tvOn) {
+  if (state.tvOn && !fxSettings.cinematicDetail) {
     const col = state.tvCh === 3 ? vesperColour().join(',') : state.tvCh !== 1 ? pictureLight().join(',') : '160,100,255';
     const g = cx.createRadialGradient(s.x + s.w * 0.5, s.y + s.h * 0.5, 4, s.x + s.w * 0.5, s.y + s.h * 1.3, 100);
     g.addColorStop(0, `rgba(${col},.10)`);
@@ -381,17 +389,33 @@ export function drawTV() {
 // into a tiny canvas four times a second; the procedural channels are modelled.
 let _tvSample = null, _tvSampleT = 0;
 const _tvLight = { r: 120, g: 140, b: 255, a: 0 };
-function updateTvLight() {
-  if (!fxSettings.tvLight) { state.tvLight = null; _tvLight.a = 0; return; }
+let _detailSample = null, _detailSampleT = -1, _detailCh = -1, _detailTarget = null;
+function updateTvLight(tubeCanvas) {
+  if (!fxSettings.tvLight) { state.tvLight = null; _tvLight.a = 0; _detailCh=-1; return; }
   if (!state.tvOn) {
     // v3.2: the light dies away with the tube instead of cutting out
+    _detailCh=-1;
     _tvLight.a = Math.max(0, _tvLight.a - (state.dt || 0.033) * 0.5);
     state.tvLight = _tvLight.a > 0.003 ? { r: _tvLight.r | 0, g: _tvLight.g | 0, b: _tvLight.b | 0, a: _tvLight.a } : null;
     return;
   }
   const t = state.t;
   let r, g, b, lum;
-  if (state.tvCh === 1 && animeVideo && animeVideo.readyState >= 2) {
+  if (fxSettings.cinematicDetail) {
+    if (_detailCh !== state.tvCh || t - _detailSampleT >= (fxSettings.lowPower ? .5 : .25)) {
+      _detailCh=state.tvCh; _detailSampleT=t;
+      if (!_detailSample) {
+        const canvas=document.createElement('canvas'); canvas.width=8; canvas.height=6;
+        _detailSample=canvas.getContext('2d',{willReadFrequently:true});
+      }
+      try {
+        _detailSample.drawImage(tubeCanvas,0,0,8,6);
+        _detailTarget=pictureColour(_detailSample.getImageData(0,0,8,6).data);
+      } catch { _detailSample=null; _detailTarget=null; }
+    }
+    const target=_detailTarget || {r:140,g:150,b:190,lum:.4};
+    ({r,g,b,lum}=target);
+  } else if (state.tvCh === 1 && animeVideo && animeVideo.readyState >= 2) {
     if (t - _tvSampleT > 0.25 || t < _tvSampleT) {
       _tvSampleT = t;
       if (!_tvSample) { _tvSample = document.createElement('canvas'); _tvSample.width = 4; _tvSample.height = 3; }
@@ -415,9 +439,10 @@ function updateTvLight() {
     lum=(.3*r+.59*g+.11*b)/255;
   }
   // ease toward the target so cuts read as a flicker, not a strobe
-  const k = Math.min(1, (state.dt || 0.033) * 10);
+  const reduced = broadcast.still;
+  const k = fxSettings.cinematicDetail ? -Math.expm1(-(state.dt || .033)*(reduced ? 1 : 4)) : Math.min(1, (state.dt || 0.033) * 10);
   _tvLight.r += (r - _tvLight.r) * k; _tvLight.g += (g - _tvLight.g) * k; _tvLight.b += (b - _tvLight.b) * k;
-  const target = 0.06 + 0.14 * lum + 0.012 * Math.sin(t * 13.7) * Math.sin(t * 7.1);
+  const target = fxSettings.cinematicDetail ? .025+.18*lum : 0.06 + 0.14 * lum + 0.012 * Math.sin(t * 13.7) * Math.sin(t * 7.1);
   _tvLight.a += (target - _tvLight.a) * k;
   state.tvLight = { r: _tvLight.r | 0, g: _tvLight.g | 0, b: _tvLight.b | 0, a: _tvLight.a };
 }
@@ -445,6 +470,7 @@ function drawCrtSwitch(cx, x, y, w, h) {
   if (state.tvOn !== _tvPrevOn) { _tvEvent = state.tvOn ? 'on' : 'off'; _tvEventT = state.t; }
   else if (state.tvOn && state.tvCh !== _tvPrevCh) { _tvEvent = 'ch'; _tvEventT = state.t; }
   _tvPrevOn = state.tvOn; _tvPrevCh = state.tvCh;
+  if (fxSettings.cinematicDetail && broadcast.still) { _tvEvent=null; return; }
   if (!_tvEvent || !fxSettings.crtSwitch) return;
   const k = (state.t - _tvEventT) / CRT_SLOW;
   const mx = x + w / 2, my = y + h / 2;
