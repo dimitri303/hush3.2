@@ -1,3 +1,4 @@
+import { createFoley, createCitySoundClock } from './foley.js';
 import { advanceHifi, createMeters } from './hifi-motion.js';
 import { exposedTrain, carPitch } from '../scene/districts.js';
 // ── Hush OS Audio Engine ──────────────────────────────
@@ -34,6 +35,8 @@ let musicBus    = null;
 let weatherBus  = null;
 let cityBus     = null;
 let cyberBus    = null;
+let samples = null;
+const citySoundClock = createCitySoundClock();
 let roomBus     = null; // v3.2: object sounds only
 let _rainWin    = null; // v3.2: rain level through the window, follows the pane
 
@@ -112,6 +115,7 @@ export function ensureAudioContext() {
   tvBus = actx.createGain(); tvBus.gain.value = BUS_DEFAULT.tv * _vol.tv;
   tvBus.connect(masterBus);
   roomBus.connect(masterBus);
+  samples = createFoley(actx);
 
   musicBus.connect(masterBus);
   weatherBus.connect(masterBus);
@@ -210,6 +214,8 @@ function _fadeOutRain() {
 // ── Central sync (called from updateUiState on every state change) ────────────
 
 export function syncAudioToState(state) {
+  if (actx && !_room) _room = _buildRoom();
+  _objectSounds(state);
   // ── Vinyl ──
   const wantVinyl = !!(state.musicOn && state.musicSource === 'vinyl');
   _wantVinyl = wantVinyl;
@@ -597,30 +603,37 @@ function _thump(dest, { at = 0, freq = 70, dur = 0.09, level = 0.12 }) {
 function _objectSounds(state) {
   const p = _prev;
   _prev = { musicOn: state.musicOn, src: state.musicSource, tvOn: state.tvOn, winOpen: state.winOpen, lampOn: state.lampOn };
-  if (!p || !envAudioDebug.layers.foley || !_fx.objectSounds) return;
+  if (!envAudioDebug.layers.foley || !_fx.objectSounds) {
+    for (const group of ['window', 'lamp', 'tv', 'needle']) samples?.stop(group);
+    return;
+  }
+  if (!p || !actx || !_room) return;
   const d = _room.foley;
   if (p.musicOn !== state.musicOn) {
     // amplifier power relay: a solid click, then the speakers' soft thump
     _burst(d, { freq: 1800, q: 4, level: 0.06, dur: 0.015, pan: -0.1 });
     _burst(d, { at: 0.018, freq: 900, q: 3, level: 0.04, dur: 0.02, pan: -0.1 });
     if (state.musicOn) _thump(d, { at: 0.35, freq: 48, level: 0.05, dur: 0.18 });
-    if (state.musicOn && state.musicSource === 'vinyl') {
+  }
+  if (state.musicOn && state.musicSource === 'vinyl' && (!p.musicOn || p.src !== 'vinyl')) {
+    if (!samples?.play('needle', d, {at: 0.15})) {
       // the needle setting down, a little surface noise as it finds the groove
       _thump(d, { at: 0.55, freq: 90, level: 0.05, dur: 0.07 });
       for (let i = 0; i < 9; i++) _burst(d, { at: 0.6 + Math.random() * 1.1, freq: 3000 + Math.random() * 3000, q: 1, level: 0.012 + Math.random() * 0.012, dur: 0.006 });
     }
   }
-  if (p.tvOn !== state.tvOn) {
+  if ((!state.musicOn || state.musicSource !== 'vinyl') && p.musicOn && p.src === 'vinyl') samples?.stop('needle');
+  if (p.tvOn !== state.tvOn && !samples?.play(state.tvOn ? 'tvOn' : 'tvOff', d, {group: 'tv'})) {
     // CRT: relay thunk and the brief rush of the tube on; a soft pop off
     _burst(d, { freq: 1400, q: 3, level: 0.04, dur: 0.012, pan: 0.6 });
     if (state.tvOn) { _thump(d, { at: 0.02, freq: 55, level: 0.08, dur: 0.25 }); _burst(d, { at: 0.05, freq: 5000, q: 0.5, level: 0.02, dur: 0.35, type: 'highpass', pan: 0.6 }); }
     else _thump(d, { at: 0.01, freq: 80, level: 0.04, dur: 0.08 });
   }
-  if (p.lampOn !== state.lampOn) {
+  if (p.lampOn !== state.lampOn && !samples?.play('lamp', d)) {
     _burst(d, { freq: 2600, q: 5, level: 0.05, dur: 0.01, pan: -0.55 });
     _burst(d, { at: 0.012, freq: 1200, q: 3, level: 0.03, dur: 0.02, pan: -0.55 });
   }
-  if (p.winOpen !== state.winOpen) {
+  if (p.winOpen !== state.winOpen && !samples?.play(state.winOpen ? 'windowOpen' : 'windowClose', d, {group: 'window'})) {
     // latch, then the pane running in its track for as long as it moves
     _burst(d, { freq: 1500, q: 3, level: 0.05, dur: 0.02 });
     _thump(d, { at: 0.01, freq: 110, level: 0.04, dur: 0.06 });
@@ -690,6 +703,8 @@ function _stopTrain(id, n) {
 // The animation clock stops in a hidden tab. Let music, weather and distant
 // traffic play, but never leave a passing train looping or the traffic panned.
 export function releaseMovingAudio() {
+  samples?.stop('city');
+  if (actx) citySoundClock.reset(actx.currentTime);
   for (const [id, n] of _trainNodes) _stopTrain(id, n);
   if (_city) {
     _setTarget(_city.level.gain, envAudioDebug.layers.traffic ? 0.9 : 0, 0.4);
@@ -734,7 +749,11 @@ export function updateEnvironmentAudio(env, state) {
     }
   }
   if (_city) _trains(env, open);
-  _objectSounds(state);
+  // New city pass-by samples share the existing window filter and City volume.
+  const cityEnabled = _fx.citySoundEvents !== false && !document.hidden && _vol.city > 0 && _vol.master > 0;
+  if (!cityEnabled) samples?.stop('city');
+  const cue = citySoundClock.tick(now, cityEnabled, samples?.isPlaying('city'));
+  if (cue) samples?.play(cue, _cityWinLp, {group: 'city', moving: true, direction: Math.random() < 0.5 ? -1 : 1});
 }
 
 // Short station signatures only at tune-in. No scheduled interruptions.

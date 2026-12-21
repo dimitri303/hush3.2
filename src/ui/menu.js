@@ -67,6 +67,7 @@ export function createMenu({ state, UI, updateUiState, showLabel, onAudioInterac
       showLabel('[ CLEAR ]', '#c7f0ff');
     },
     lamp: () => {
+      onAudioInteract?.();
       state.lampOn = !state.lampOn;
       showLabel(state.lampOn ? '[ LAMP ON ]' : '[ LAMP OFF ]', '#ffe2bb');
     },
@@ -76,6 +77,7 @@ export function createMenu({ state, UI, updateUiState, showLabel, onAudioInterac
       showLabel(state.winOpen ? '[ WINDOW OPEN ]' : '[ WINDOW CLOSED ]', '#c7f0ff');
     },
     'tv-off': () => {
+      onAudioInteract?.();
       if(!state.tvOn && state.tvCh===3) onVesper?.();
       state.tvOn = !state.tvOn;
     },

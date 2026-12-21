@@ -46,6 +46,7 @@ export const FX_LIST = [
   ['rareEvents', 'RARE EVENTS'],
   ['roomSounds', 'SILL DRIPS'],
   ['objectSounds', 'OBJECT SOUNDS'],
+  ['citySoundEvents', 'DISTANT CITY SOUNDS'],
 ];
 
 export const fxSettings = Object.fromEntries(FX_LIST.map(([k]) => [k, !['lowPower','dimIdle'].includes(k)]));

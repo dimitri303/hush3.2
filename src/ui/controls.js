@@ -33,6 +33,7 @@ export function setupUiControls(deps) {
     }
 
     if (hit.id === 'lamp') {
+      onAudioInteract?.();
       state.lampOn = !state.lampOn;
       updateUiState(); // also saves settings
       showLabel(state.lampOn ? '[ LAMP ON ]' : '[ LAMP OFF ]', '#ffe2bb');
@@ -54,6 +55,7 @@ export function setupUiControls(deps) {
 
     if (state.focus === hit.id) {
       if (hit.id === 'tv') {
+        onAudioInteract?.();
         state.tvCh = (state.tvCh + 1) % 4;
         if (state.tvCh===3) onVesper?.();
         updateUiState();
@@ -131,8 +133,8 @@ export function setupUiControls(deps) {
   UI.musicPrev.addEventListener('click', () => stepMusic(-1));
   UI.musicNext.addEventListener('click', () => stepMusic(1));
 
-  document.querySelectorAll('[data-tvch]').forEach((el) => el.addEventListener('click', () => { state.tvOn=true; state.tvCh = +el.dataset.tvch; updateUiState(); }));
-  UI.tvPow.addEventListener('click', () => { if(!state.tvOn && state.tvCh===3) onVesper?.(); state.tvOn = !state.tvOn; updateUiState(); });
+  document.querySelectorAll('[data-tvch]').forEach((el) => el.addEventListener('click', () => { onAudioInteract?.(); state.tvOn=true; state.tvCh = +el.dataset.tvch; updateUiState(); }));
+  UI.tvPow.addEventListener('click', () => { onAudioInteract?.(); if(!state.tvOn && state.tvCh===3) onVesper?.(); state.tvOn = !state.tvOn; updateUiState(); });
   UI.winToggle.addEventListener('click', () => { onAudioInteract?.(); state.winOpen = !state.winOpen; updateUiState(); showLabel(state.winOpen ? '[ WINDOW OPEN ]' : '[ WINDOW CLOSED ]', '#c7f0ff'); });
   UI.winLean.addEventListener('click', () => { state.leanOut = !state.leanOut; updateUiState(); showLabel(state.leanOut ? '[ LEAN OUT ]' : '[ STEP BACK ]', '#c7f0ff'); });
 
