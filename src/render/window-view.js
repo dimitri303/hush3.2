@@ -4,7 +4,7 @@ import { cloudCover, paneTravel, rainSlope } from '../scene/weather-motion.js';
 // and per-frame values (the current canvas context, debug flags) through bindFrame().
 
 import { images } from '../assets/loader.js';
-import { clamp, mixColor, rr } from '../core/math.js';
+import { clamp } from '../core/math.js';
 import { cityDiag, drawAnimatedCityBillboards, drawCityFxDebugOverlay, drawCityWindowLights, getCityFxNightFactor } from './city-fx.js';
 import { drawAtmosphereInfluence, drawSkylineClarityPass, getAtmMult, getDepthMult, getGlassMult, getRefMult } from './city-clarity.js';
 import { drawMoonPathDebug, getMoonPos, moonFxSettings } from './moon-fx.js';
@@ -22,70 +22,6 @@ export function bindFrame(f) {
   ({ cx } = f);
 }
  // v3.1: theme, lamp, TV, time mode, window, music source
-
-// ── CITY DATA ─────────────────────────────────────────
-const CITY_W = RW; // static city — fills window exactly
-
-function mkBuilding(x, layerIdx) {
-  const shades = ['#0c0818','#110c1e','#160e26','#1c1230'];
-  const heights = [[18,50],[28,80],[38,110],[50,140]];
-  const [hmin,hmax] = heights[layerIdx];
-  const h = hmin + Math.floor(Math.random()*(hmax-hmin));
-  const w = Math.floor((h*.3)+Math.random()*(h*.5)+8);
-  return {
-    x, w, h,
-    shade: shades[layerIdx],
-    wins: Array.from({length:Math.floor(w*h/300)+2},()=>({
-      ox: 4+Math.random()*(w-12), oy: 6+Math.random()*(h-12),
-      on: Math.random()>.42,
-      rate: 4000+Math.random()*56000, last:Math.random()*60000,
-      warm: Math.random()>.45,
-    })),
-    sign: layerIdx>=2 && Math.random()>.78,
-    signCol: ['#e040fb','#00e5ff','#ff4081','#ffab40'][Math.floor(Math.random()*4)],
-    signText: ['HUSH','NITE','雨','NOCT','空き'][Math.floor(Math.random()*5)],
-    screen: layerIdx>=2 && Math.random()>.65,
-    screenPh: Math.random()*Math.PI*2,
-  };
-}
-
-// apartmentMoments populated after cityLayers is built below
-export let apartmentMoments = [];
-
-const cityLayers = Array.from({length:4},(_,li)=>{
-  const spacing = [55, 80, 110, 160][li];
-  const buildings = [];
-  for(let x=0; x<CITY_W; x+=spacing+Math.floor(Math.random()*spacing*.5)){
-    buildings.push(mkBuilding(x,li));
-  }
-  return {buildings, depth:[0.015,0.045,0.09,0.18][li]};
-});
-
-// Build apartment moments anchored to buildings
-cityLayers.forEach((layer,li)=>{
-  if(li<1) return;
-  layer.buildings.forEach(b=>{
-    if(Math.random()>.4) return;
-    const bFrac=b.x/CITY_W;
-    apartmentMoments.push({
-      bx:bFrac, bw:b.w/CITY_W, bh:b.h,
-      w:7+Math.random()*Math.min(14,b.w*.6), h:5+Math.random()*8,
-      phase:Math.random()*Math.PI*2,
-      next:Math.random()*12, active:0,
-      kind:['tv','curtain','silhouette','lamp'][Math.floor(Math.random()*4)],
-      li
-    });
-  });
-});
-
-const distantLife = Array.from({length:34},()=>({
-  layer: 2+Math.floor(Math.random()*2),
-  x: Math.random(), y: .18+Math.random()*.45,
-  w: 10+Math.random()*18, h: 8+Math.random()*18,
-  phase: Math.random()*Math.PI*2,
-  type: ['curtain','tv','silhouette','floor','beacon'][Math.floor(Math.random()*5)],
-  next: 2+Math.random()*18, active: 0, dur: 2+Math.random()*7, seed: Math.random()*999
-}));
 
 // ── RAIN SYSTEM ───────────────────────────────────────
 // 3 depth layers: far (behind city), mid (falling past window), near (foreground)
@@ -115,17 +51,6 @@ const stars = Array.from({length:180},()=>({
   r:.35+Math.random()*.85, a:.25+Math.random()*.55,
   twinkle:Math.random()*Math.PI*2, twinkleRate:.4+Math.random()*1.1,
 }));
-const MOON = {px:.78, py:.14, r:32};
-
-const clouds = Array.from({length:6},(_,i)=>({
-  x:.08+i*.16+Math.random()*.1, y:.08+Math.random()*.28,
-  speed:.0004+Math.random()*.0004, scale:.55+Math.random()*.7, alpha:.12+Math.random()*.18,
-  puffs: Array.from({length:4+Math.floor(Math.random()*3)},(_,j)=>({
-    ox:j*14-20+Math.random()*10, oy:Math.random()*6-3,
-    rx:18+Math.random()*14, ry:9+Math.random()*7,
-  })),
-}));
-
 
 // ── EXTRA CITY LIFE ───────────────────────────────────
 export const droneLights = Array.from({length:5},()=>({
@@ -136,39 +61,9 @@ export const droneLights = Array.from({length:5},()=>({
   colour:Math.random()>.5?'rgba(120,230,255,.75)':'rgba(255,115,210,.7)'
 }));
 
-export const glassDroplets = Array.from({length:42},()=>({
-  x:Math.random(), y:Math.random(),
-  speed:0.015+Math.random()*.045,
-  len:14+Math.random()*42,
-  wobble:Math.random()*Math.PI*2,
-  alpha:0.08+Math.random()*.18
-}));
-
-const billboardGlitches = Array.from({length:4},()=>({
-  x:Math.random(), y:0.18+Math.random()*.52,
-  w:28+Math.random()*54, h:10+Math.random()*22,
-  phase:Math.random()*Math.PI*2,
-  colourA:Math.random()>.5?'rgba(0,230,255,.65)':'rgba(255,65,190,.62)',
-  colourB:Math.random()>.5?'rgba(255,210,90,.5)':'rgba(180,110,255,.55)'
-})); // drawReactiveLighting — hifi warm bloom
 let _gradWinEdge      = null; // drawWindowGlass — edge darkening radial
 let _gradWinSheen     = null; // drawWindowGlass — diagonal highlight
 let _gradWinTop       = null;
-
-function skyPalette() {
-  const d = state.timeBlend.day, s = state.timeBlend.sunset, n = state.timeBlend.night;
-  const top = mixColor([
-    [142, 211, 255, d],
-    [208, 122, 171, s],
-    [54, 39, 94, n]
-  ]);
-  const bottom = mixColor([
-    [199, 235, 255, d],
-    [255, 177, 120, s],
-    [18, 12, 35, n]
-  ]);
-  return { top, bottom };
-}
 
 function drawBackgroundFallback() {
   const g = cx.createLinearGradient(0, 0, 0, RH);
@@ -657,47 +552,6 @@ export function drawCityDirect() {
   visibleCtx.restore();
 }
 
-function drawMegaCityBackdrop(x,y,w,h,horizon){
-  cx.save(); cx.beginPath(); cx.rect(x,y,w,h); cx.clip();
-  const towers=[
-    {px:.08,bw:.07,bh:.58,c:'#070513',top:'spire',neon:'#00e5ff'},
-    {px:.19,bw:.10,bh:.48,c:'#0b0718',top:'flat',neon:'#ff40b8'},
-    {px:.34,bw:.06,bh:.66,c:'#080615',top:'antenna',neon:'#d081ff'},
-    {px:.56,bw:.12,bh:.54,c:'#0b071b',top:'bridge',neon:'#ffab40'},
-    {px:.74,bw:.08,bh:.62,c:'#090616',top:'spire',neon:'#70f0ff'},
-    {px:.89,bw:.11,bh:.44,c:'#0e081c',top:'flat',neon:'#ff4081'},
-  ];
-  towers.forEach((t,i)=>{
-    const bx=x+t.px*w, bw=t.bw*w, bh=t.bh*h, by=y+h-10-bh;
-    const tg=cx.createLinearGradient(bx,by,bx+bw,by+bh);
-    tg.addColorStop(0,t.c); tg.addColorStop(.55,'#120820'); tg.addColorStop(1,'#05030b');
-    cx.fillStyle=tg; rr(cx,bx,by,bw,bh,3); cx.fill();
-    cx.fillStyle='rgba(255,255,255,.035)'; cx.fillRect(bx+2,by,bw*.18,bh);
-    for(let yy=by+10;yy<by+bh-6;yy+=12){
-      for(let xx=bx+6;xx<bx+bw-4;xx+=10){
-        const flick=.55+.45*Math.sin(state.t*.7+i+xx*.02+yy*.03);
-        if(((xx+yy+i*13)|0)%4!==0){
-          cx.fillStyle=((xx+i)%3===0)?`rgba(140,225,255,${.22*flick})`:`rgba(255,180,230,${.18*flick})`;
-          cx.fillRect(xx,yy,2,2);
-        }
-      }
-    }
-    cx.strokeStyle=t.neon; cx.globalAlpha=.55+.25*Math.sin(state.t*1.4+i); cx.lineWidth=1;
-    if(t.top==='spire'){
-      cx.beginPath(); cx.moveTo(bx+bw*.5,by); cx.lineTo(bx+bw*.5,by-26); cx.stroke();
-      cx.beginPath(); cx.arc(bx+bw*.5,by-28,2,0,Math.PI*2); cx.fillStyle=t.neon; cx.fill();
-    } else if(t.top==='antenna'){
-      for(let a=-1;a<=1;a++){cx.beginPath();cx.moveTo(bx+bw*(.5+a*.18),by);cx.lineTo(bx+bw*(.5+a*.18),by-18-a*5);cx.stroke();}
-    } else if(t.top==='bridge'){
-      cx.beginPath(); cx.moveTo(bx+bw*.15,by+18); cx.lineTo(bx+bw*.85,by+6); cx.stroke();
-    } else {
-      cx.fillStyle=t.neon; cx.fillRect(bx+bw*.18,by+8,bw*.64,2);
-    }
-    cx.globalAlpha=1;
-  });
-  cx.restore();
-}
-
 function drawCityTimeAtmosphere(x,y,w,h,horizon){
   const tp=timeProfile();
   cx.save(); cx.beginPath(); cx.rect(x,y,w,h); cx.clip();
@@ -1040,39 +894,6 @@ export function drawForegroundFrame() {
   cx.restore();
 }
 
-// Miniature scrolling city silhouette — used by TV screen channels 1 & 3.
-// Args: x,y,w,h  bounding rect | offset  horizontal scroll (px) | heightScale  0‥1
-//       hMult  building height multiplier | alpha | col  fill colour
-function drawCityLayer(x, y, w, h, offset, heightScale, hMult, alpha, col) {
-  cx.save();
-  cx.beginPath(); cx.rect(x, y, w, h); cx.clip();
-  cx.globalAlpha = alpha;
-  cx.fillStyle = col;
-  // deterministic building widths & heights from integer index
-  const tileW = 14 * heightScale + 6;
-  const totalTiles = Math.ceil(w / tileW) + 2;
-  const scroll = offset % (totalTiles * tileW);
-  for (let i = -1; i < totalTiles; i++) {
-    const idx = ((i * 2654435761) >>> 0) & 0xFF; // cheap hash
-    const bh  = (idx / 255) * hMult * h + h * 0.08;
-    const bw  = tileW * (0.55 + (((idx * 6364136223) >>> 0) & 0xFF) / 510);
-    const bx  = x + i * tileW - scroll;
-    cx.fillRect(bx, y + h - bh, bw - 1, bh);
-    // tiny window dots on taller buildings
-    if (bh > h * 0.35 && alpha > 0.4) {
-      cx.save();
-      cx.globalAlpha = alpha * 0.55;
-      cx.fillStyle = idx % 3 === 0 ? 'rgba(140,220,255,.9)' : 'rgba(255,200,140,.9)';
-      for (let wy = y + h - bh + 4; wy < y + h - 6; wy += 5) {
-        for (let wx = bx + 2; wx < bx + bw - 3; wx += 5) {
-          if (((wx + wy) | 0) % 7 !== 0) cx.fillRect(wx, wy, 1.5, 1.5);
-        }
-      }
-      cx.restore();
-    }
-  }
-  cx.restore();
-}
 
 // ── SNOW SYSTEM ───────────────────────────────────────
 function makeSnowLayer(count, vyMin, vyMax, rMin, rMax, aMin, aMax, wobble) {

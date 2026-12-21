@@ -6,7 +6,6 @@ export function createDepthPolishPass(deps) {
     RH,
     dx,
     depthCanvas,
-    cx,
     configurePassCanvas,
     resetPassContext,
     timeProfile
@@ -114,15 +113,6 @@ export function createDepthPolishPass(deps) {
     drawDepthVignette();
   }
 
-  function compositeDepthPolish() {
-    if (!gfx.depthPolish) return;
-    cx.save();
-    cx.globalAlpha = 1;
-    cx.globalCompositeOperation = 'source-over';
-    cx.filter = 'none';
-    cx.drawImage(depthCanvas, 0, 0, depthCanvas.width, depthCanvas.height, 0, 0, RW, RH);
-    cx.restore();
-  }
-
-  return { renderDepthPolishPass, compositeDepthPolish };
+  // Composited as part of the baked colour grade (colour-grade.js).
+  return { renderDepthPolishPass };
 }

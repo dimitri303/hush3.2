@@ -1,3 +1,11 @@
+// The grade and the depth polish after it are nothing but fixed gradients laid
+// over the frame with multiply, screen and source-over. Each of those maps a
+// pixel d to a*d + b, so the whole stack does too. It is baked into two
+// half-size layers when its inputs change, and costs two draws a frame:
+//   lift  (b)  what the stack does to black, added
+//   gain  (a)  what it does to white, minus the lift, multiplied
+const BAKE_SCALE = 0.5;
+
 export function createColourGradePass(deps) {
   const {
     gfx,
@@ -5,11 +13,17 @@ export function createColourGradePass(deps) {
     RH,
     grx,
     gradeCanvas,
+    depthCanvas,
+    renderDepthPolishPass,
     cx,
+    scaledPx,
     configurePassCanvas,
     resetPassContext,
     timeProfile
   } = deps;
+
+  const liftCanvas = document.createElement('canvas');
+  const lfx = liftCanvas.getContext('2d');
 
   function clearGradeCanvas() {
     configurePassCanvas(gradeCanvas);
@@ -127,23 +141,54 @@ export function createColourGradePass(deps) {
     ctx.restore();
   }
 
+  function drawGrade(ctx) {
+    drawGradeShadowTint(ctx);
+    drawGradeWarmMidtones(ctx);
+    drawGradeCyanLift(ctx);
+    drawGradeContrast(ctx);
+    drawGradeVignette(ctx);
+  }
+
+  // Runs the grade and depth polish over a flat black or white frame.
+  function bakeOver(ctx, base) {
+    const w = Math.max(1, Math.round(scaledPx(RW) * BAKE_SCALE));
+    const h = Math.max(1, Math.round(scaledPx(RH) * BAKE_SCALE));
+    if (ctx.canvas.width !== w || ctx.canvas.height !== h) {
+      ctx.canvas.width = w;
+      ctx.canvas.height = h;
+    }
+    ctx.setTransform(w / RW, 0, 0, h / RH, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, RW, RH);
+    if (gfx.colourGrade) drawGrade(ctx);
+    if (gfx.depthPolish) ctx.drawImage(depthCanvas, 0, 0, RW, RH);
+  }
+
   function renderColourGradePass() {
-    clearGradeCanvas();
-    if (!gfx.gradePreview) return;
-    drawGradeShadowTint(grx);
-    drawGradeWarmMidtones(grx);
-    drawGradeCyanLift(grx);
-    drawGradeContrast(grx);
-    drawGradeVignette(grx);
+    renderDepthPolishPass();
+    if (gfx.debug && gfx.gradePreview) {
+      clearGradeCanvas();
+      drawGrade(grx);
+      return;
+    }
+    bakeOver(lfx, '#000');
+    bakeOver(grx, '#fff');
+    grx.globalCompositeOperation = 'difference'; // white result - lift = gain
+    grx.drawImage(liftCanvas, 0, 0, RW, RH);
+    grx.globalCompositeOperation = 'source-over';
   }
 
   function compositeColourGrade() {
-    if (!gfx.colourGrade) return;
-    drawGradeShadowTint(cx);
-    drawGradeWarmMidtones(cx);
-    drawGradeCyanLift(cx);
-    drawGradeContrast(cx);
-    drawGradeVignette(cx);
+    if (!gfx.colourGrade && !gfx.depthPolish) return;
+    cx.save();
+    cx.globalAlpha = 1;
+    cx.globalCompositeOperation = 'multiply';
+    cx.drawImage(gradeCanvas, 0, 0, RW, RH);
+    cx.globalCompositeOperation = 'lighter';
+    cx.drawImage(liftCanvas, 0, 0, RW, RH);
+    cx.restore();
   }
 
   return { renderColourGradePass, compositeColourGrade };
