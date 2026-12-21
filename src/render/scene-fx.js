@@ -570,7 +570,10 @@ export function drawRoomFx(cx, RW, RH, dt) {
       g.addColorStop(0.45, `rgba(${L.r},${L.g},${L.b},${a * 0.4})`);
       g.addColorStop(1, `rgba(${L.r},${L.g},${L.b},0)`);
       cx.fillStyle = g;
-      cx.fillRect(o.x - 520, s.y - 120, 1040, RH - s.y + 120);
+      // From the top of the gradient's outer circle (it was cut at s.y - 120,
+      // a visible horizontal edge across the window).
+      const top = o.y + 40 - 480;
+      cx.fillRect(o.x - 520, top, 1040, RH - top);
       cx.restore();
     }
   }

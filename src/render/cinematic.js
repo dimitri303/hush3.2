@@ -23,6 +23,66 @@ const _steamPuffs = Array.from({ length: 10 }, (_, i) => ({
   drift: (i % 2 === 0 ? 1 : -1) * (3 + (i % 3) * 2),
 }));
 
+// Floor reflection gradient, drawn once at quarter size (it is very soft),
+// with its top 12% faded in so it has no hard upper edge.
+let _floorSheen = null;
+function floorSheenSprite() {
+  if (_floorSheen) return _floorSheen;
+  const S = 0.25, w = Math.round(RW * S), h = Math.round(RH * 0.60 * S);
+  _floorSheen = document.createElement('canvas');
+  _floorSheen.width = w; _floorSheen.height = h;
+  const g = _floorSheen.getContext('2d');
+  g.scale(S, S);
+  g.translate(0, -RH * 0.40);
+  const floor = g.createRadialGradient(RW * 0.52, RH * 0.65, 0, RW * 0.52, RH * 0.72, RW * 0.62);
+  floor.addColorStop(0, 'rgba(190,70,255,0.075)');
+  floor.addColorStop(0.45, 'rgba(90,170,255,0.032)');
+  floor.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = floor;
+  g.fillRect(0, RH * 0.40, RW, RH * 0.60);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalCompositeOperation = 'destination-in';
+  const fade = g.createLinearGradient(0, 0, 0, h * 0.12);
+  fade.addColorStop(0, 'rgba(0,0,0,0)');
+  fade.addColorStop(1, 'rgba(0,0,0,1)');
+  g.fillStyle = fade;
+  g.fillRect(0, 0, w, h);
+  return _floorSheen;
+}
+
+// Table sheen: the diagonal pink-to-cyan gradient over the table top, with
+// edges faded so no straight line shows. Rebuilt only if the table rect changes.
+let _tableSheen = null;
+function tableSheenSprite(r) {
+  const x = r.x + r.w * 0.08, y = r.y + r.h * 0.47, w = r.w * 0.84, h = r.h * 0.16;
+  if (_tableSheen && _tableSheen.x === x && _tableSheen.y === y && _tableSheen.w === w && _tableSheen.h === h) return _tableSheen;
+  const S = 0.5, cw = Math.max(1, Math.round(w * S)), ch = Math.max(1, Math.round(h * S));
+  const canvas = document.createElement('canvas');
+  canvas.width = cw; canvas.height = ch;
+  const g = canvas.getContext('2d');
+  g.scale(S, S);
+  g.translate(-x, -y);
+  const grad = g.createLinearGradient(r.x, r.y, r.x + r.w, r.y + r.h * 0.32);
+  grad.addColorStop(0, 'rgba(255,255,255,0)');
+  grad.addColorStop(0.40, 'rgba(255,170,255,0.055)');
+  grad.addColorStop(0.68, 'rgba(130,225,255,0.052)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad;
+  g.fillRect(x, y, w, h);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalCompositeOperation = 'destination-in';
+  const fx = g.createLinearGradient(0, 0, cw, 0);
+  fx.addColorStop(0, 'rgba(0,0,0,0)'); fx.addColorStop(0.1, 'rgba(0,0,0,1)');
+  fx.addColorStop(0.9, 'rgba(0,0,0,1)'); fx.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = fx; g.fillRect(0, 0, cw, ch);
+  const fy = g.createLinearGradient(0, 0, 0, ch);
+  fy.addColorStop(0, 'rgba(0,0,0,0)'); fy.addColorStop(0.3, 'rgba(0,0,0,1)');
+  fy.addColorStop(0.7, 'rgba(0,0,0,1)'); fy.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = fy; g.fillRect(0, 0, cw, ch);
+  _tableSheen = { canvas, x, y, w, h };
+  return _tableSheen;
+}
+
 // v3.1: a pre-softened dust dot (replaces a per-frame blur filter)
 let _dustDot = null;
 function dustDotSprite() {
@@ -59,7 +119,6 @@ let _gradWinRichTv    = null;
 let _gradWinRichTop   = null;
 let _gradWinRichBtm   = null;
 // drawFloorAndObjectPolishPass
-let _gradTableSheen   = null;
 
 
 
@@ -83,7 +142,9 @@ export function drawTvCrtIntegrationPass() {
       _gradTvSpillGlow.addColorStop(1,    'rgba(0,0,0,0)');
     }
     cx.fillStyle = _gradTvSpillGlow;
-    cx.fillRect(go.x - spillR, go.y - spillR * 0.5, spillR * 2, spillR * 2);
+    // Cover the gradient's whole outer circle (centred on the spill point):
+    // a smaller box left a hard vertical edge on the floor left of the TV.
+    cx.fillRect(gs.x - spillR, gs.y - spillR, spillR * 2, spillR * 2);
     cx.restore();
 
     if (DEBUG_LAYOUT) {
@@ -173,33 +234,23 @@ export function drawFloorAndObjectPolishPass() {
 
   // Broad purple city/ceiling reflection across the polished floor.
   cx.globalCompositeOperation = 'screen';
-  const floor = cx.createRadialGradient(
-    RW * 0.52, RH * 0.65, 0,
-    RW * 0.52, RH * 0.72, RW * 0.62
-  );
-  floor.addColorStop(0, `rgba(190,70,255,${0.075 * nightish})`);
-  floor.addColorStop(0.45, `rgba(90,170,255,${0.032 * nightish})`);
-  floor.addColorStop(1, 'rgba(0,0,0,0)');
-  cx.fillStyle = floor;
-  cx.fillRect(0, RH * 0.40, RW, RH * 0.60);
+  // A cached sprite whose top edge fades in (the gradient used to be cut at
+  // RH * 0.40, a hard line across the whole frame). Every stop scales with
+  // nightish, so it is drawn at globalAlpha = nightish.
+  if (nightish > 0.001) {
+    cx.globalAlpha = nightish;
+    cx.drawImage(floorSheenSprite(), 0, RH * 0.40, RW, RH * 0.60);
+    cx.globalAlpha = 1;
+  }
 
-  // Table top premium sheen.
+  // Table top premium sheen. v3.4: it was clipped to a hard-edged box that
+  // sat mostly on the floor behind the table (a visible light band); it is
+  // now a cached sprite with feathered edges, on the table top itself.
   if (layout.table) {
     const r = layout.table;
+    const sh = tableSheenSprite(r);
     cx.save();
-    cx.beginPath();
-    cx.rect(r.x + r.w * 0.08, r.y + r.h * 0.20, r.w * 0.84, r.h * 0.28);
-    cx.clip();
-
-    if (!_gradTableSheen) {
-      _gradTableSheen = cx.createLinearGradient(r.x, r.y, r.x + r.w, r.y + r.h * 0.32);
-      _gradTableSheen.addColorStop(0, 'rgba(255,255,255,0)');
-      _gradTableSheen.addColorStop(0.40, 'rgba(255,170,255,0.055)');
-      _gradTableSheen.addColorStop(0.68, 'rgba(130,225,255,0.052)');
-      _gradTableSheen.addColorStop(1, 'rgba(255,255,255,0)');
-    }
-    cx.fillStyle = _gradTableSheen;
-    cx.fillRect(r.x, r.y, r.w, r.h * 0.44);
+    cx.drawImage(sh.canvas, sh.x, sh.y, sh.w, sh.h);
 
     // A tiny animated sparkle line, almost invisible.
     const sx = r.x + ((t * 10) % r.w);
@@ -208,7 +259,7 @@ export function drawFloorAndObjectPolishPass() {
     sparkle.addColorStop(0.5, 'rgba(210,240,255,0.075)');
     sparkle.addColorStop(1, 'rgba(255,255,255,0)');
     cx.fillStyle = sparkle;
-    cx.fillRect(sx - 24, r.y + r.h * 0.30, 48, 2);
+    cx.fillRect(sx - 24, sh.y + sh.h * 0.45, 48, 2);
 
     cx.restore();
   }
@@ -225,7 +276,7 @@ export function drawFloorAndObjectPolishPass() {
     hifiGlow.addColorStop(0.5,  `rgba(220,140, 60,${0.05 * nightish})`);
     hifiGlow.addColorStop(1,     'rgba(0,0,0,0)');
     cx.fillStyle = hifiGlow;
-    cx.fillRect(go.x - spillR, go.y - spillR * 0.3, spillR * 2, spillR * 1.6);
+    cx.fillRect(gs.x - spillR, gs.y - spillR, spillR * 2, spillR * 2); // whole circle, no clipped edges
     cx.restore();
 
     if (DEBUG_LAYOUT) {
@@ -403,7 +454,10 @@ export function drawCinematicGradePass() {
     lamp.addColorStop(0.5, `rgba(255,170, 90,${0.04 + nightish * 0.03})`);
     lamp.addColorStop(1,    'rgba(0,0,0,0)');
     cx.fillStyle = lamp;
-    cx.fillRect(lx - 220, ly - 40, 440, 320);
+    // Fill the gradient's whole circle (centre ly + 60, radius 220). The old
+    // rect started at ly - 40, where the glow is still bright, so it left a
+    // hard-edged warm rectangle on the curtain beside the lamp.
+    cx.fillRect(lx - 220, ly + 60 - 220, 440, 440);
     cx.globalAlpha = 1;
   }
 

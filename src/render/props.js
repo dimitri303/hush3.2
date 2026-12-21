@@ -220,8 +220,15 @@ export function drawLamp() {
   const pool = cx.createRadialGradient(tx, ty, 4, tx, ty, 80);
   pool.addColorStop(0, `rgba(255,210,130,${0.22 * p * intensity})`);
   pool.addColorStop(1,  'transparent');
+  // Drawn as a flattened ellipse that holds the whole gradient: the old
+  // 170x100 rect cut the 80px gradient off with hard top and bottom edges.
   cx.fillStyle = pool;
-  cx.fillRect(tx - 85, ty - 40, 170, 100);
+  cx.save();
+  cx.translate(tx, ty);
+  cx.scale(1, 0.5);
+  cx.translate(-tx, -ty);
+  cx.beginPath(); cx.arc(tx, ty, 80, 0, Math.PI * 2); cx.fill();
+  cx.restore();
 
   // Halo at shade mouth
   const halo = cx.createRadialGradient(mx, my, 0, mx, my, 44);
@@ -364,7 +371,7 @@ export function drawTV() {
     g.addColorStop(0, `rgba(${col},.10)`);
     g.addColorStop(1, 'transparent');
     cx.fillStyle = g;
-    cx.fillRect(s.x - 60, s.y - 20, s.w + 120, s.h + 120);
+    cx.fillRect(s.x + s.w * 0.5 - 100, s.y + s.h * 1.3 - 100, 200, 200); // the gradient's whole outer circle
   }
 }
 
@@ -530,19 +537,45 @@ export function drawTableAndProps() {
   drawImageFit('books', layout.books.x, layout.books.y, layout.books.w, layout.books.h, { shadow: { blur: 8, y: 4, color: 'rgba(0,0,0,.22)' } });
 }
 
+// Warm tint masked to the guestbook's opaque pixels, fading out across the
+// cover from the lamp side. Built once per image (the @2x swap gives a new one).
+let _guestbookWarm = null;
+function guestbookWarmSprite() {
+  const img = images.guestbook;
+  if (!img || !img.complete || !img.naturalWidth) return null;
+  if (_guestbookWarm?.img === img) return _guestbookWarm.canvas;
+  const w = img.naturalWidth, h = img.naturalHeight;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  g.drawImage(img, 0, 0);
+  g.globalCompositeOperation = 'source-in';
+  const grad = g.createLinearGradient(0, 0, w, 0);
+  grad.addColorStop(0, 'rgba(255,200,120,1)');
+  grad.addColorStop(0.35, 'rgba(255,200,120,1)');
+  grad.addColorStop(0.6, 'rgba(255,200,120,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, w, h);
+  _guestbookWarm = { img, canvas: c };
+  return c;
+}
+
 export function drawGuestbook() {
   const r = layout.guestbook;
   if (!r) return;
   drawImageFit('guestbook', r.x, r.y, r.w, r.h, {
     shadow: { blur: 8, y: 4, color: 'rgba(0,0,0,.20)' }
   });
-  // Warm edge lift when lamp is on — left side catches the ambient throw
-  if (state.lampOn) {
+  // Warm edge lift when lamp is on: the left side catches the ambient throw.
+  // Only the book's own pixels are lifted (a sprite masked by the image), so
+  // the table around it inside the layout box stays untouched.
+  const lampLv = state.lampGlow ?? (state.lampOn ? 1 : 0);
+  const warm = lampLv > 0.01 && guestbookWarmSprite();
+  if (warm) {
     cx.save();
     cx.globalCompositeOperation = 'screen';
-    cx.globalAlpha = 0.035;
-    cx.fillStyle = 'rgba(255,200,120,1)';
-    cx.fillRect(r.x, r.y, r.w * 0.45, r.h);
+    cx.globalAlpha = 0.035 * lampLv;
+    cx.drawImage(warm, r.x, r.y, r.w, r.h);
     cx.restore();
   }
   // Subtle hover highlight
@@ -623,7 +656,7 @@ export function drawCube() {
   glow.addColorStop(0, th.glow(0.10 + state.holoPulse * 0.14));
   glow.addColorStop(1, 'transparent');
   cx.fillStyle = glow;
-  cx.fillRect(cx0 - glowR, cy0 - r.h * 0.15, glowR * 2, r.h * 1.35);
+  cx.fillRect(cx0 - glowR, glowY - glowR, glowR * 2, glowR * 2); // whole circle: a shorter box left hard edges
 
   // Broader diffuse base glow pooling on the table surface beneath the emitter
   const baseGlowR = r.w * 1.85;
@@ -635,7 +668,13 @@ export function drawCube() {
   cx.save();
   cx.globalCompositeOperation = 'screen';
   cx.fillStyle = baseGlow;
-  cx.fillRect(cx0 - baseGlowR, tableY - baseGlowR * 0.18, baseGlowR * 2, baseGlowR * 0.38);
+  // A flattened ellipse holding the whole gradient (the old thin box cut it
+  // with hard top and bottom edges across the table).
+  cx.translate(cx0, tableY);
+  cx.scale(1, 0.19);
+  cx.beginPath(); cx.arc(0, 0, baseGlowR, 0, Math.PI * 2);
+  cx.translate(-cx0, -tableY);
+  cx.fill();
   cx.restore();
 }
 
@@ -658,6 +697,6 @@ export function drawReactiveLighting() {
       _gradMusicGlow.addColorStop(1, 'transparent');
     }
     cx.fillStyle = _gradMusicGlow;
-    cx.fillRect(240, 260, 560, 320);
+    cx.fillRect(240, 116, 560, 560); // the gradient's whole circle (a shorter box left hard edges)
   }
 }
