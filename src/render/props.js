@@ -220,8 +220,15 @@ export function drawLamp() {
   const pool = cx.createRadialGradient(tx, ty, 4, tx, ty, 80);
   pool.addColorStop(0, `rgba(255,210,130,${0.22 * p * intensity})`);
   pool.addColorStop(1,  'transparent');
+  // Drawn as a flattened ellipse that holds the whole gradient: the old
+  // 170x100 rect cut the 80px gradient off with hard top and bottom edges.
   cx.fillStyle = pool;
-  cx.fillRect(tx - 85, ty - 40, 170, 100);
+  cx.save();
+  cx.translate(tx, ty);
+  cx.scale(1, 0.5);
+  cx.translate(-tx, -ty);
+  cx.beginPath(); cx.arc(tx, ty, 80, 0, Math.PI * 2); cx.fill();
+  cx.restore();
 
   // Halo at shade mouth
   const halo = cx.createRadialGradient(mx, my, 0, mx, my, 44);
@@ -530,19 +537,45 @@ export function drawTableAndProps() {
   drawImageFit('books', layout.books.x, layout.books.y, layout.books.w, layout.books.h, { shadow: { blur: 8, y: 4, color: 'rgba(0,0,0,.22)' } });
 }
 
+// Warm tint masked to the guestbook's opaque pixels, fading out across the
+// cover from the lamp side. Built once per image (the @2x swap gives a new one).
+let _guestbookWarm = null;
+function guestbookWarmSprite() {
+  const img = images.guestbook;
+  if (!img || !img.complete || !img.naturalWidth) return null;
+  if (_guestbookWarm?.img === img) return _guestbookWarm.canvas;
+  const w = img.naturalWidth, h = img.naturalHeight;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  g.drawImage(img, 0, 0);
+  g.globalCompositeOperation = 'source-in';
+  const grad = g.createLinearGradient(0, 0, w, 0);
+  grad.addColorStop(0, 'rgba(255,200,120,1)');
+  grad.addColorStop(0.35, 'rgba(255,200,120,1)');
+  grad.addColorStop(0.6, 'rgba(255,200,120,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, w, h);
+  _guestbookWarm = { img, canvas: c };
+  return c;
+}
+
 export function drawGuestbook() {
   const r = layout.guestbook;
   if (!r) return;
   drawImageFit('guestbook', r.x, r.y, r.w, r.h, {
     shadow: { blur: 8, y: 4, color: 'rgba(0,0,0,.20)' }
   });
-  // Warm edge lift when lamp is on — left side catches the ambient throw
-  if (state.lampOn) {
+  // Warm edge lift when lamp is on: the left side catches the ambient throw.
+  // Only the book's own pixels are lifted (a sprite masked by the image), so
+  // the table around it inside the layout box stays untouched.
+  const lampLv = state.lampGlow ?? (state.lampOn ? 1 : 0);
+  const warm = lampLv > 0.01 && guestbookWarmSprite();
+  if (warm) {
     cx.save();
     cx.globalCompositeOperation = 'screen';
-    cx.globalAlpha = 0.035;
-    cx.fillStyle = 'rgba(255,200,120,1)';
-    cx.fillRect(r.x, r.y, r.w * 0.45, r.h);
+    cx.globalAlpha = 0.035 * lampLv;
+    cx.drawImage(warm, r.x, r.y, r.w, r.h);
     cx.restore();
   }
   // Subtle hover highlight

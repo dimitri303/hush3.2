@@ -403,7 +403,10 @@ export function drawCinematicGradePass() {
     lamp.addColorStop(0.5, `rgba(255,170, 90,${0.04 + nightish * 0.03})`);
     lamp.addColorStop(1,    'rgba(0,0,0,0)');
     cx.fillStyle = lamp;
-    cx.fillRect(lx - 220, ly - 40, 440, 320);
+    // Fill the gradient's whole circle (centre ly + 60, radius 220). The old
+    // rect started at ly - 40, where the glow is still bright, so it left a
+    // hard-edged warm rectangle on the curtain beside the lamp.
+    cx.fillRect(lx - 220, ly + 60 - 220, 440, 440);
     cx.globalAlpha = 1;
   }
 
