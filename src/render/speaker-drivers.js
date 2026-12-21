@@ -72,6 +72,7 @@ export function readSpeakerEnergy(analyser, musicActive) {
   if (!analyser || !musicActive) {
     _bassSmooth   *= 0.90;
     _trebleSmooth *= 0.90;
+    _energyOut.mid = 0;
     _energyOut.bass   = _bassSmooth;
     _energyOut.treble = _trebleSmooth;
     return _energyOut;
@@ -87,6 +88,9 @@ export function readSpeakerEnergy(analyser, musicActive) {
   let bassSum = 0;
   for (let i = 1; i <= 6; i++) bassSum += _freqBuf[i];
   const bassRaw = bassSum / (6 * 255);
+  let midSum = 0;
+  for (let i = 7; i < 30; i++) midSum += _freqBuf[i];
+  _energyOut.mid = midSum / (23 * 255);
 
   let trebleSum = 0;
   for (let i = 30; i <= 160; i++) trebleSum += _freqBuf[i];

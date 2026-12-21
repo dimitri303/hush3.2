@@ -1,0 +1,26 @@
+#holoUi{max-height:calc(100dvh - 72px);overflow:auto}
+#holoUi .frow{justify-content:center;gap:5px}
+#holoUi .ftitle{text-align:center}
+#holoUi .seasonTitle{margin-top:15px}
+#holoUi .chip{font-size:11px;font-family:inherit;padding:9px 7px;letter-spacing:.08em}
+#holoUi [data-season].on,#lightEditor{color:#ffda9b;border-color:#cb9c5c88;background:#ae673422}
+#lightEditor{width:100%;margin-top:12px;cursor:pointer;padding:10px;letter-spacing:.14em;font-size:11px;border-style:solid;border-width:1px}
+#autoSeason{text-align:center;font-size:11px;color:#d8c3a5}
+#christmasPanel{pointer-events:auto;position:fixed;inset:0 auto 0 20px;width:min(318px,94vw);margin:auto 0;max-height:92dvh;overflow:auto;overscroll-behavior:contain;background:linear-gradient(135deg,#1d1821f7,#0b1019f5);border:1px solid #ad825888;border-radius:10px;padding:19px;color:#efe6d7;color-scheme:dark;font:13px system-ui,sans-serif;box-shadow:0 12px 52px #06020a70;accent-color:#ffcc88}
+#christmasPanel::backdrop{background:transparent}
+#christmasPanel :is(header,footer,label,.powerRow,#lightPreview,.circuits){display:flex;align-items:center;justify-content:space-between;gap:7px}
+#christmasPanel h2{font:normal 23px Georgia,serif;margin:4px 0 0}
+#christmasPanel small{font-size:9px;letter-spacing:.2em;color:#e6be8c}
+#christmasPanel :is(button,select){font:inherit;border:1px solid #ffffff23;color:#e8e4e2;background:#26242d;padding:7px;border-radius:5px;cursor:pointer}
+#christmasPanel button:hover,#christmasPanel button[aria-pressed=true]{background:#543629;color:#ffe0a7;border-color:#cf9f60aa}
+#christmasPanel .circuits{margin:16px 0 11px;gap:4px}
+#christmasPanel .circuits button{flex:1}
+#christmasPanel label{margin-top:10px;min-height:28px}
+#christmasPanel select{width:168px}
+#christmasPanel input[type=range]{width:46%;margin-left:auto;cursor:pointer}
+#christmasPanel output{width:36px;text-align:right;font-variant-numeric:tabular-nums;color:#ffdcab}
+#christmasPanel footer{border-top:1px solid #fff2;margin-top:12px;padding-top:12px;font-size:11px;color:#baafab}
+#lightPreview i{width:9px;height:9px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
+#customLights{text-align:right;margin-top:8px}
+#customLights input{width:40px;padding:1px;cursor:pointer}
+@media(max-width:660px){#christmasPanel{inset:auto 0 6px;margin:auto;max-height:43dvh;width:min(96vw,400px);padding:12px 16px}}
