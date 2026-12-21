@@ -1,3 +1,4 @@
+import { signs, movingImage } from './sign-video.js';
 import {powerCutAt} from '../scene/districts.js';
 import {winterSlot} from '../scene/december.js';
 
@@ -8,7 +9,7 @@ function poster(image,format){
   const w=canvas.width=wide?720:320, h=canvas.height=wide?240:544;
   const g=canvas.getContext('2d');
   if(wide)g.drawImage(image,0,18,960,320,0,0,w,h);
-  else g.drawImage(image,second?34:541,second?481:1,360,478,0,0,w,425);
+  else if(format!=='overlay')g.drawImage(image,second?34:541,second?481:1,360,478,0,0,w,425);
   const shade=wide?g.createLinearGradient(0,0,w,0):g.createLinearGradient(0,227,0,460);
   shade.addColorStop(0,wide?'#120b1bea':'#22071a00');
   shade.addColorStop(1,wide?'#17051400':'#420d21');
@@ -42,7 +43,7 @@ export function createDecemberCampaign(){
       if(!requested && env.time>=retryAt){
         requested=true;
         const image=new Image();
-        image.onload=()=>{art={coat:poster(image,'coat'),umbrella:poster(image,'umbrella'),wide:poster(image,'wide')};};
+        image.onload=()=>{art={overlay:poster(image,'overlay'),coat:poster(image,'coat'),umbrella:poster(image,'umbrella'),wide:poster(image,'wide')};};
         image.onerror=()=>{requested=false;start=null;retryAt=env.time+60;};
         image.src='assets/seasons/december.webp';
       }
@@ -66,6 +67,18 @@ export function drawTowerPoster(ctx,ad,events,night,intensity,reduced){
   ctx.transform(1,.042,-.012,1,563,248);
   ctx.globalCompositeOperation="source-over";ctx.globalAlpha=alpha;
   ctx.drawImage(ad.art[ad.slot],0,0,82,141);
+  if(coat && age>=2 && age<32){
+    const video=signs.frame('tower','coat');
+    if(video){
+      ctx.save();
+      const fade=movingImage(ctx,video,0,0,82,110);
+      if(fade){
+        ctx.globalAlpha*=fade;
+        ctx.drawImage(ad.art.overlay,0,0,82,141);
+      }
+      ctx.restore();
+    }
+  }
   ctx.globalCompositeOperation='screen';
   ctx.globalAlpha=alpha*.35;
   ctx.fillStyle=coat?'#ff6656':'#f794ce';

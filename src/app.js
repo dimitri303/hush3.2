@@ -1,3 +1,4 @@
+import { signs } from './render/sign-video.js';
 import { createDecemberCampaign,drawTowerPoster } from './render/december.js';
 import { createChristmas } from './ui/christmas.js';
 import { advanceRain, rainSlope } from './scene/weather-motion.js';
@@ -1136,6 +1137,7 @@ function scheduleRender() {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     releaseMovingAudio();
+    signs.stop();
     if (_rafId) { cancelAnimationFrame(_rafId); _rafId = 0; }
   } else {
     state.lastTs = 0; _lastFrameTs = 0;
@@ -1193,7 +1195,10 @@ function render(ts) {
   resetCtx(); drawRoom();
   december.update(christmas.enabled && fxSettings.campaigns && cityFxSettings.enabled &&
     cityFxSettings.billboardMode==='alive' && cityFxSettings.billboardIntensity>0, env, broadcast.premiere);
+  signs.begin(env.time,fxSettings.videoSigns && fxSettings.campaigns && !env.reduced &&
+    !fxSettings.lowPower && !broadcast.premiere && gfx.qualityMode!=="720p");
   resetCtx(); drawWindowView(dt);
+  signs.end();
   resetCtx(); drawForegroundFrame();
   resetCtx(); drawWindowGlassRichnessPass();
   resetCtx(); drawLamp();
