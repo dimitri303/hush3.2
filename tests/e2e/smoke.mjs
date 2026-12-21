@@ -298,6 +298,37 @@ await check('Vesper: on-demand premiere leaves music and natural cooldown alone'
   await context.close();
 });
 
+await check('Christmas: the lights editor keeps M, F and Esc, and a billboard clip plays', async () => {
+  const { page, context, errors } = await openPage({}, () => {
+    localStorage.setItem('hush.christmas.v1', JSON.stringify({ season: 'Christmas 1985' }));
+    window.__clips = [];
+    const make = document.createElement.bind(document);
+    document.createElement = (tag, ...a) => {
+      const el = make(tag, ...a);
+      if (String(tag).toLowerCase() === 'video') window.__clips.push(el);
+      return el;
+    };
+  });
+  await page.keyboard.press('m');
+  await page.evaluate(() => document.querySelector('#lightEditor').click());
+  await page.locator('[data-group="3"]').focus();
+  await page.keyboard.press('m');
+  await page.keyboard.press('f');
+  const open = () => page.evaluate(() => [document.querySelector('#christmasPanel').open,
+    !document.getElementById('wmUi').inert, document.body.classList.contains('hush-fullscreen')]);
+  assert.deepEqual(await open(), [true, true, false]);
+  await page.keyboard.press('Escape');
+  assert.deepEqual(await open(), [false, true, false]);
+  await page.keyboard.press('Escape');
+  assert.deepEqual(await open(), [false, false, false]);
+  // The tower's Harper Vale spot opens the December campaign once its poster is up.
+  await page.evaluate(() => { window.__hush.env.time = 20; });
+  await page.waitForFunction(() => window.__clips.some((v) => /vale\.mp4$/.test(v.src) && v.readyState >= 2),
+    null, { timeout: 90000 });
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 await browser.close();
 stopServer();
 for (const r of results) console.log(r.join(' · '));
