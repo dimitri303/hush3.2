@@ -19,8 +19,8 @@ export function campaignAt(screen, hour, seconds) {
     case 0: // The Exchange leases its screen to the flats after the offices close.
       if (h >= 1 && h < 6) return DARK;
       // The moving spots open each rotation, so every clip is reached within minutes.
-      if (slot % 4 === 0) return 11;
-      return (slot + (h >= 17 && h < 22 ? 1 : 0)) % 2 ? 2 : 1;
+      if (slot % 2 === 0) return 11;
+      return ((slot >> 1) + (h >= 17 && h < 22 ? 1 : 0)) % 2 ? 2 : 1;
     case 1: // Fashion photographs share the square sign with the painted fish.
       if (h >= 2 && h < 9) return DARK;
       return [10, 5, ORIGINAL][slot % 3];

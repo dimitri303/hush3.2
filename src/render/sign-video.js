@@ -1,5 +1,9 @@
-// One silent spot at a time. A booking must still be visible at full opacity
+// One silent spot at a time, looping for RUN seconds so it can be noticed, with
+// a short pause before the next. A booking must still be visible at full opacity
 // before it can start. The underlying print always survives a failed decode.
+export const RUN=20, GAP=5, REST=45;
+const OPENING=4; // lets the tower's seasonal spot, slower to appear, go first
+const LOAD=12; // give up on a clip that has not produced a frame by then
 export const clips = new Map([
   [4,'assets/signs/sorai.mp4'],
   [10,'assets/signs/cola.mp4'],
@@ -9,12 +13,13 @@ export const clips = new Map([
 ]);
 
 export function createSignPlayer(makeVideo=()=>document.createElement('video')){
-  let active=null, now=0, enabled=false, seen=false, next=0, candidate=null;
+  let active=null, now=0, enabled=false, seen=false, next=OPENING, candidate=null;
   const last=new Map();
   function stop(){
     if(!active)return;
     const v=active.video;
     active=null;
+    next=now+GAP;
     v.pause();
     v.removeAttribute('src');
     v.load();
@@ -22,13 +27,16 @@ export function createSignPlayer(makeVideo=()=>document.createElement('video')){
   function start({screen,id}){
     const video=makeVideo();
     video.muted=true;
+    video.loop=true;
     video.playsInline=true;
     video.disablePictureInPicture=true;
-    active={screen,id,video,started:now};
-    last.set(id,now);
-    next=now+24;
+    active={screen,id,video,started:now,shown:null,strength:0,held:null};
     video.src=clips.get(id);
     video.play().catch(()=>{if(active?.video===video)stop();});
+  }
+  function finished(){
+    if(active.video.error)return true;
+    return active.shown===null ? now-active.started>LOAD : now-active.shown>=RUN;
   }
   return {
     stop,
@@ -37,18 +45,26 @@ export function createSignPlayer(makeVideo=()=>document.createElement('video')){
       now=time;
       seen=false;
       candidate=null;
-      if(active && (!on || active.video.ended || active.video.error || now-active.started>12))stop();
+      if(active){
+        last.set(active.id,now);
+        if(!on || finished())stop();
+      }
     },
-    frame(screen,id){
+    // The running spot ({video, strength, ...}) if it belongs on this screen.
+    // `left` is how long the booking has to run, where that is known.
+    frame(screen,id,left=Infinity){
       if(!enabled || !clips.has(id))return null;
       if(active){
         if(active.screen!==screen || active.id!==id)return null;
         seen=true;
         const v=active.video;
-        return v.readyState>=2 && v.videoWidth ? v : null;
+        if(v.readyState<2 || !v.videoWidth)return null;
+        active.shown??=now;
+        active.strength=Math.min(1,(now-active.shown)/.5,(active.shown+RUN-now)/.8,left/.8);
+        return active;
       }
       const previous=last.get(id)??-Infinity;
-      if(now<next || now-previous<85)return null;
+      if(now<next || now-previous<REST || left<8)return null;
       if(!candidate || id==='coat' || (candidate.id!=='coat' && previous<candidate.previous))
         candidate={screen,id,previous};
       return null;
@@ -62,13 +78,28 @@ export function createSignPlayer(makeVideo=()=>document.createElement('video')){
 
 export const signs=createSignPlayer();
 
-export function movingImage(ctx,video,x,y,w,h){
-  if(!video || !Number.isFinite(video.duration))return;
-  const fade=Math.min(1,video.currentTime/.32,(video.duration-video.currentTime)/.65);
-  if(fade<=0)return;
+const HOLD=.3, DISSOLVE=.6;
+// Draws the spot and returns its opacity. The clips do not loop cleanly, so the
+// last frame is kept and dissolved over the start of the next pass.
+export function movingImage(ctx,spot,x,y,w,h){
+  const video=spot?.video;
+  if(!video || spot.strength<=0 || !Number.isFinite(video.duration))return;
+  const t=video.currentTime;
   ctx.save();
-  ctx.globalAlpha*=fade;
+  ctx.globalAlpha*=spot.strength;
   ctx.drawImage(video,x,y,w,h);
+  if(spot.held && t<DISSOLVE){
+    ctx.globalAlpha*=1-t/DISSOLVE;
+    ctx.drawImage(spot.held,x,y,w,h);
+  }
   ctx.restore();
-  return fade;
+  if(video.duration-t<HOLD){
+    if(!spot.held){
+      spot.held=document.createElement('canvas');
+      spot.held.width=video.videoWidth;
+      spot.held.height=video.videoHeight;
+    }
+    spot.held.getContext('2d').drawImage(video,0,0);
+  }
+  return spot.strength;
 }
