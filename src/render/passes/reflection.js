@@ -1,3 +1,4 @@
+import { lampEnvelope, masterScale } from '../mastering.js';
 import { createBlurCache } from './blur-cache.js';
 
 export function createReflectionPass(deps) {
@@ -79,7 +80,7 @@ export function createReflectionPass(deps) {
 
   function drawFloorWindowReflection() {
     if (!gfx.reflectionSources.window && !gfx.reflectionSources.city) return;
-    const s = gfx.floorReflectionStrength;
+    const s = gfx.floorReflectionStrength * masterScale(gfx.mastering, 'floorReflection');
     const rm = microEnabled() ? micro.reflectionShimmer : 1;
     rx.save(); rx.globalCompositeOperation = 'screen';
     drawReflectionBlob(rx, 980, 860, 760, 150, 'rgba(175,95,255,__A__)', 0.13 * s * rm, 28, -0.02);
@@ -101,13 +102,13 @@ export function createReflectionPass(deps) {
   }
 
   function drawFloorLampReflection() {
-    if (!gfx.reflectionSources.lamp || !state.lampOn) return;
+    if (!gfx.reflectionSources.lamp || !lampEnvelope(state)) return;
     const s = gfx.lampReflectionStrength;
     const lm = microEnabled() ? micro.lampWarmth : 1;
     const p = layout.lampTarget || { x: 582, y: 715 };
     rx.save(); rx.globalCompositeOperation = 'screen';
-    drawReflectionBlob(rx, p.x + 70, p.y + 85, 310, 92, 'rgba(255,175,95,__A__)', 0.13 * s * lm, 22, -0.10);
-    drawReflectionStreak(rx, p.x + 150, p.y + 118, 230, 20, 'rgba(255,190,115,__A__)', 0.09 * s * lm, 12, -0.08);
+    drawReflectionBlob(rx, p.x + 70, p.y + 85, 310, 92, 'rgba(255,175,95,__A__)', 0.13 * s * lm * lampEnvelope(state), 22, -0.10);
+    drawReflectionStreak(rx, p.x + 150, p.y + 118, 230, 20, 'rgba(255,190,115,__A__)', 0.09 * s * lm * lampEnvelope(state), 12, -0.08);
     rx.restore();
   }
 
@@ -118,8 +119,8 @@ export function createReflectionPass(deps) {
     if (gfx.reflectionSources.window || gfx.reflectionSources.city) {
       drawSurfaceSheen(rx, r.x + r.w * 0.17, r.y + r.h * 0.40, r.w * 0.58, 28, 'rgba(160,135,255,__A__)', 0.10 * s, 9, -0.04);
     }
-    if (gfx.reflectionSources.lamp && state.lampOn) {
-      drawSurfaceSheen(rx, r.x + r.w * 0.10, r.y + r.h * 0.46, r.w * 0.40, 24, 'rgba(255,190,120,__A__)', 0.08 * s, 8, -0.05);
+    if (gfx.reflectionSources.lamp && lampEnvelope(state)) {
+      drawSurfaceSheen(rx, r.x + r.w * 0.10, r.y + r.h * 0.46, r.w * 0.40, 24, 'rgba(255,190,120,__A__)', 0.08 * s * lampEnvelope(state), 8, -0.05);
     }
     if (gfx.reflectionSources.holo && layout.cube) {
       const c = layout.cube;
@@ -175,7 +176,7 @@ export function createReflectionPass(deps) {
     cx.drawImage(reflectionCanvas, 0, 0, reflectionCanvas.width, reflectionCanvas.height, 0, 0, RW, RH);
     cx.restore();
     if (gfx.reflectionSources.window || gfx.reflectionSources.city) {
-      const s = gfx.floorReflectionStrength;
+      const s = gfx.floorReflectionStrength * masterScale(gfx.mastering, 'floorReflection');
       cx.save();
       cx.globalCompositeOperation = 'screen';
       const g = cx.createRadialGradient(RW * 0.51, RH * 0.80, 0, RW * 0.51, RH * 0.80, 370);

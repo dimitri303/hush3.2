@@ -39,6 +39,7 @@ export function createSignPlayer(makeVideo=()=>document.createElement('video')){
   }
   return {
     stop,
+    stats: () => ({ active: active.size, ready: [...active.values()].filter(s => s.video.readyState >= 2).length }),
     begin(time,on){
       enabled=on;
       now=time;

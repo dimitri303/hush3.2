@@ -153,7 +153,11 @@ export function createMenu({ state, UI, updateUiState, showLabel, onAudioInterac
     on('[data-action="window"]', state.winOpen);
     on('[data-action="tv-off"]', !state.tvOn);
     on('[data-action="clock"]', UI.clock && UI.clock.style.display !== 'none');
-    menu.querySelectorAll('[data-fx]').forEach((el) => el.classList.toggle('on', !!fxSettings[el.dataset.fx]));
+    menu.querySelectorAll('[data-fx]').forEach((el) => {
+      const active = !!fxSettings[el.dataset.fx];
+      el.classList.toggle('on', active);
+      el.setAttribute('aria-pressed', String(active));
+    });
     // Channel chips only light while the TV is on
     menu.querySelectorAll('[data-tvch]').forEach((el) => { if (!state.tvOn) el.classList.remove('on'); });
   }

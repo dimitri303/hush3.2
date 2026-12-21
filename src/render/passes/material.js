@@ -1,3 +1,4 @@
+import { masterScale } from '../mastering.js';
 import { clipTube } from '../crt.js';
 export function createMaterialPass(deps) {
   const {
@@ -145,8 +146,8 @@ export function createMaterialPass(deps) {
     if (!gfx.materials.mug) return;
     const r = layout.mug; const str = gfx.materialStrength;
     mx.save(); mx.globalCompositeOperation = 'screen';
-    drawSpecDot(mx, r.x + r.w * 0.42, r.y + r.h * 0.32, r.w * 0.16, 'rgba(255,235,210,__A__)', 0.22 * gfx.glassSheenStrength * str, 4);
-    drawMaterialSheen(mx, r.x + r.w * 0.24, r.y + r.h * 0.20, r.w * 0.38, r.h * 0.10, -0.08, 'rgba(255,235,210,__A__)', 0.11 * gfx.glassSheenStrength * str, 5);
+    drawSpecDot(mx, r.x + r.w * 0.42, r.y + r.h * 0.32, r.w * 0.16, 'rgba(255,235,210,__A__)', 0.22 * gfx.glassSheenStrength * str * masterScale(gfx.mastering, 'matteSheen'), 4);
+    drawMaterialSheen(mx, r.x + r.w * 0.24, r.y + r.h * 0.20, r.w * 0.38, r.h * 0.10, -0.08, 'rgba(255,235,210,__A__)', 0.11 * gfx.glassSheenStrength * str * masterScale(gfx.mastering, 'matteSheen'), 5);
     mx.restore();
   }
 
@@ -154,7 +155,7 @@ export function createMaterialPass(deps) {
     if (!gfx.materials.books) return;
     const r = layout.books; const str = gfx.materialStrength;
     mx.save(); mx.globalCompositeOperation = 'screen';
-    drawMaterialSheen(mx, r.x + r.w * 0.08, r.y + r.h * 0.16, r.w * 0.72, r.h * 0.10, -0.04, 'rgba(255,220,170,__A__)', 0.08 * gfx.woodSheenStrength * str, 5);
+    drawMaterialSheen(mx, r.x + r.w * 0.08, r.y + r.h * 0.16, r.w * 0.72, r.h * 0.10, -0.04, 'rgba(255,220,170,__A__)', 0.08 * gfx.woodSheenStrength * str * masterScale(gfx.mastering, 'matteSheen'), 5);
     drawEdgeHighlight(mx, r.x + r.w * 0.18, r.y + r.h * 0.42, r.w * 0.62, 10, 'rgba(190,165,255,__A__)', 0.06 * gfx.glassSheenStrength * str, 5, false);
     mx.restore();
   }

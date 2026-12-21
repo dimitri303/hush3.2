@@ -29,6 +29,7 @@ import { createMaterialPass } from './render/passes/material.js';
 import { createColourGradePass } from './render/passes/colour-grade.js';
 import { createLensPass } from './render/passes/lens.js';
 import { createRepaintGate, lightStep } from './render/passes/repaint-gate.js';
+import { lampEnvelope, settle } from './render/mastering.js';
 import { createReflectionPass } from './render/passes/reflection.js';
 import { createContactShadowPass } from './render/passes/contact-shadows.js';
 import { createDepthPolishPass } from './render/passes/depth-polish.js';
@@ -78,6 +79,7 @@ let _animeStartTimer = null;
 // ── GFX / BLOOM SETTINGS ──────────────────────────────
 const gfx = {
   debug: false,
+  mastering: fxSettings.mastering,
   bloom: true,
   bloomPreview: false,
   bloomStrength: 0.55,
@@ -625,6 +627,7 @@ setBillboardEnv({
   get time() { return env.time; },
   get hour() { return fxSettings.cityRoutine ? env.hour : 22; },
   get campaigns() { return fxSettings.campaigns; },
+  get mastering() { return fxSettings.mastering; },
   events,
 });
 
@@ -1027,7 +1030,7 @@ function updateParticles(dt) {
 
   // Window open/close animation
   const winTarget = state.winOpen ? 1 : 0;
-  state.winAnim += (winTarget - state.winAnim) * dt * 2.5;
+  state.winAnim = settle(state.winAnim, winTarget, dt, 2.5, prefersReducedMotion());
 
   // v3.1: the draught through the open window. Gusty, stronger in bad weather.
   // Plant, mug steam and lamp dust all read it (Settings → Effects → Window breeze).
@@ -1047,8 +1050,7 @@ function updateParticles(dt) {
   {
     const target = state.lampOn ? 1 : 0;
     const prev = state.lampLevel ?? target;
-    let lv = prev + (target - prev) * Math.min(1, dt * (state.lampOn ? 3.2 : 2.2));
-    if (Math.abs(target - lv) < 0.002) lv = target;
+    const lv = settle(prev, target, dt, state.lampOn ? 3.2 : 2.2, prefersReducedMotion());
     state.lampLevel = lv;
     state.lampGlow = state.lampOn && lv < 0.85 && !prefersReducedMotion()
       ? lv * (0.82 + 0.18 * Math.sin(state.t * 47) * Math.sin(state.t * 13))
@@ -1186,6 +1188,7 @@ function render(ts) {
   if (updateHeavyPasses) heavyPassTimer = 0;
   if (updateLensPass) lensPassTimer = 0;
   // Layers whose inputs have not changed keep their last painting.
+  gfx.mastering = fxSettings.mastering;
   const paint = { contact: false, air: false, wrap: false, material: false, reflection: false, grade: false };
   if (updateContactPass || updateHeavyPasses) {
     const { transitioning, ...lookSettings } = gfx;
@@ -1193,12 +1196,13 @@ function render(ts) {
     if (updateContactPass) paint.contact = repaint.needs('contact', look);
     if (updateHeavyPasses) {
       const { day, sunset, night } = state.timeBlend;
-      const lamp = state.lampOn && lightStep(micro.lampWarmth);
+      const lamp = lampEnvelope(state);
+      const lampWarmth = lamp && lightStep(micro.lampWarmth);
       const tv = state.tvOn && lightStep(micro.tvPulse);
       paint.air = repaint.needs('air', look, Math.round(micro.hazeDriftX), Math.round(micro.hazeDriftY));
-      paint.wrap = repaint.needs('wrap', look, lamp, tv);
+      paint.wrap = repaint.needs('wrap', look, lamp, lampWarmth, tv);
       paint.material = repaint.needs('material', look, lightStep(micro.materialShimmer));
-      paint.reflection = repaint.needs('reflection', look, lamp, state.tvOn, state.musicOn, lightStep(micro.reflectionShimmer));
+      paint.reflection = repaint.needs('reflection', look, lamp, lampWarmth, state.tvOn, state.musicOn, lightStep(micro.reflectionShimmer));
       paint.grade = repaint.needs('grade', look, day.toFixed(2), sunset.toFixed(2), night.toFixed(2));
     }
   }
@@ -1292,7 +1296,7 @@ function render(ts) {
   if (cityDiag.directTest) drawCityDirect();
   _lastWorkMs = performance.now() - _workStart;
   avgWorkMs = avgWorkMs * 0.92 + _lastWorkMs * 0.08;
-  if (_probe.on) { _probe.size = [renderCanvas.width, renderCanvas.height]; _probe.work.push(_lastWorkMs); if (_probe.work.length > 4000) _probe.work.shift(); }
+  if (_probe.on) { _probe.size = [renderCanvas.width, renderCanvas.height]; _probe.frames++; _probe.totalWork += _lastWorkMs; _probe.work[(_probe.frames - 1) % 4000] = _lastWorkMs; }
   scheduleRender();
 }
 
@@ -1309,6 +1313,7 @@ function updateUiState() {
   const activeCard=hotspots.find(h=>h.id===state.focus)?.card;
   document.querySelectorAll('.fcard').forEach(el => {
     if(el.id!==activeCard) el.classList.remove('show');
+    el.inert = el.id !== activeCard;
   });
 
   if (focusUiTimer) {
@@ -1330,7 +1335,10 @@ function updateUiState() {
 
   UI.back.classList.toggle('show', !!state.focus);
 
-  document.querySelectorAll('[data-source]').forEach(el => el.classList.toggle('on', el.dataset.source === state.musicSource));
+  document.querySelectorAll('[data-source]').forEach(el => {
+    const on = el.dataset.source === state.musicSource;
+    el.classList.toggle('on', on); el.setAttribute('aria-pressed', String(on));
+  });
   document.querySelectorAll('[data-tvch]').forEach(el => el.classList.toggle('on', state.tvOn && +el.dataset.tvch === state.tvCh));
   document.querySelectorAll('[data-weather]').forEach(el => el.classList.toggle('on', !!state.weather[el.dataset.weather]));
   document.getElementById('weatherLive')?.classList.toggle('on', !!state.weatherLive);
@@ -1438,11 +1446,11 @@ function drawThemeTransitionOverlay() {
 
 function applyFocusTransform(instant = false) {
   // Slow, breathing transitions — this is a relaxing space
-  canvas.style.transition = instant
+  canvas.style.transition = instant || prefersReducedMotion()
     ? 'none'
     : state.focus
-      ? 'transform 1.1s cubic-bezier(0.16, 1, 0.3, 1), filter 1.1s ease'
-      : 'transform 0.85s cubic-bezier(0.16, 1, 0.3, 1), filter 0.4s ease';
+      ? 'transform 1s cubic-bezier(0.22, 0.8, 0.25, 1), filter 0.3s ease'
+      : 'transform 0.85s cubic-bezier(0.22, 0.8, 0.25, 1), filter 0.3s ease';
 
   const themeFilter = THEMES[state.theme]?.filter ?? '';
   if (!state.focus) {
@@ -1779,8 +1787,8 @@ window.addEventListener('keydown', (e) => {
 
 // Measurement hook for the browser perf script (scripts/perf.mjs): render work
 // per frame is only recorded while _probe.on is set, so normal use pays nothing.
-const _probe = { on: false, work: [] };
-window.__hush = { replay, broadcast, state, gfx, updateUiState, probe: _probe, env, events, envDebug, glassDebug, glassStats, envAudioDebug, audio: getAudioBuses };
+const _probe = { on: false, work: [], frames: 0, totalWork: 0 };
+window.__hush = { replay, broadcast, state, gfx, updateUiState, probe: _probe, env, events, envDebug, glassDebug, glassStats, envAudioDebug, audio: getAudioBuses, signStats: signs.stats };
 
 // snow + rain seeded at module level
 loadAssets(UI);

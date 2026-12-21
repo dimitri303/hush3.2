@@ -1,3 +1,4 @@
+import { signEmission } from './mastering.js';
 import { signs } from './sign-video.js';
 import { DECEMBER, winterFilm } from '../scene/december.js';
 import { images } from '../assets/loader.js';
@@ -69,7 +70,7 @@ export function drawCampaign(ctx, q, b, i, env, settings, intensity, light) {
   light.b = Math.round(a[2] + (z[2] - a[2]) * mix);
   light.x = b.x + b.w / 2;
   light.y = b.y + b.h / 2;
-  light.level = intensity * ((old === DARK ? 0 : 1 - mix) + (next === DARK ? 0 : mix));
+  light.level = intensity * signEmission(i, env.mastering) * ((old === DARK ? 0 : 1 - mix) + (next === DARK ? 0 : mix));
   light.title = next===DECEMBER ? winterFilm.name : brands[next]?.name ?? (next === DARK ? 'off' : 'original');
   const colour = 'rgb(' + light.r + ',' + light.g + ',' + light.b + ')';
   ctx.save();

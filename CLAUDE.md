@@ -129,3 +129,8 @@ Before changing code, explain which file will change and why.
 Preserve the Canvas 2D architecture unless asked otherwise.
 
 The long-term goal includes music/radio playback and possible TV video channels.
+
+### Cinematic mastering
+Settings → Effects → CINEMATIC MASTERING (on by default) is an A/B control for quieter room haze, purple spill and matte surface highlights. It does not replace art, alter the skyline, cancel seasonal lighting or stop billboard video. Tuning lives in `src/render/mastering.js`. Cached wrap and reflection accents use the same quantised lamp envelope in their repaint keys and drawing; direct lamp light keeps the continuous fade. All master rendering multipliers are reversible; source-state fixes and accessibility/motion improvements are always applied.
+
+Benchmark both looks under matched conditions: after `pnpm build`, run `SCENES=night-clear,christmas-night,billboards-on,billboards-off QUALITIES=720p,900p,1080p FPS=30 node scripts/perf.mjs master 30` and repeat with `MASTERING=off` and a different label. For a soak run use `SCENES=christmas-night QUALITIES=1080p FPS=30 node scripts/perf.mjs soak 1800`. The JSON includes total frames, render work (tail percentiles for long runs), periodic JS heap/DOM/task metrics and active/ready sign counts, plus screenshots for each quality. JS heap is not GPU memory; obtain GPU/compositor traces and compare on the same physical device. The grade toggle does not undo the corrected lamp/TV source gating or UI changes.

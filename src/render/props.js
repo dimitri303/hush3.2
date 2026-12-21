@@ -8,6 +8,7 @@ import { tracks } from '../scene/config.js';
 import { clamp, rr } from '../core/math.js';
 import { getRadioStationName } from '../audio/engine.js';
 import { RH, RW } from '../core/constants.js';
+import { masterScale } from './mastering.js';
 import { fxSettings } from './scene-fx.js';
 
 let THEMES, animeVideo, getRenderScale, layout, state, timeProfile;
@@ -683,7 +684,7 @@ export function drawAtmosphere() {
   const g = cx.createLinearGradient(0, 0, 0, RH);
   g.addColorStop(0, `rgba(180,210,255,${0.10 * day})`);
   g.addColorStop(0.5, `rgba(192,124,255,${0.065 * sunset + 0.013 * night})`);
-  g.addColorStop(1, `rgba(30,12,58,${0.14 * night})`);
+  g.addColorStop(1, `rgba(30,12,58,${0.14 * night * masterScale(fxSettings.mastering, 'indoorHaze')})`);
   cx.fillStyle = g;
   cx.fillRect(0, 0, RW, RH);
 

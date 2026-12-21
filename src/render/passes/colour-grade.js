@@ -4,6 +4,7 @@
 // half-size layers when its inputs change, and costs two draws a frame:
 //   lift  (b)  what the stack does to black, added
 //   gain  (a)  what it does to white, minus the lift, multiplied
+import { masterScale } from '../mastering.js';
 const BAKE_SCALE = 0.5;
 
 export function createColourGradePass(deps) {
@@ -58,7 +59,7 @@ export function createColourGradePass(deps) {
     if (gfx.shadowTintStrength <= 0) return;
     const tp = timeProfile();
     const nightMul = 0.75 + tp.night * 0.45;
-    const s = gfx.gradeStrength * gfx.shadowTintStrength * nightMul;
+    const s = gfx.gradeStrength * gfx.shadowTintStrength * nightMul * masterScale(gfx.mastering, 'shadowTint');
     drawGradeFullGradient(ctx, [
       [0.00, 'rgba(60,35,95,0)'],
       [0.35, `rgba(48,28,78,${0.07 * s})`],

@@ -93,6 +93,18 @@
   .sub{margin-top:10px;font-size:12px;letter-spacing:.3em;color:#8ca1bc;text-align:center}
   .loader{position:absolute;bottom:15vh;font-size:11px;letter-spacing:.18em;color:#a6b6c8}
   a,button,input{font:inherit}
+  #wmUi,.fcard{border-radius:9px;background:rgba(7,10,16,.94);backdrop-filter:none}
+  #wmUi{scrollbar-width:thin;scrollbar-color:#516176 transparent;overscroll-behavior:contain}
+  .mhead,.mlbl,.ftitle{letter-spacing:.16em}
+  .mlbl{color:#a4b4c6}
+  .chip,.btn,.mchip{min-height:32px;border-radius:4px;transition:background .16s ease,border-color .16s ease,color .16s ease}
+  .chip:hover,.btn:hover,.mchip:hover{border-color:rgba(137,223,255,.42);background:rgba(137,223,255,.07)}
+  .chip:active,.btn:active,.mchip:active{background:rgba(137,223,255,.20)}
+  :is(.fcard,#christmasPanel) :is(button,input,select):focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+  .mslider em{font-variant-numeric:tabular-nums}
+  @media(pointer:coarse){.chip,.btn,.mchip{min-height:40px}}
+  @media(prefers-reduced-motion:reduce){#c,#hud,#init,#themeOverlay,#wmUi,.fcard,.chip,.btn,.mchip{transition:none!important}}
+
   #themeOverlay{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .4s ease;background:linear-gradient(145deg,rgba(100,0,200,.10) 0%,rgba(220,0,110,.07) 45%,rgba(0,140,255,.08) 100%);mix-blend-mode:overlay}
   #themeOverlay.active{opacity:1}
   @media (max-width:720px){
@@ -328,6 +340,7 @@
           <button type="button" class="mchip" data-fx="passingLight">PASSING LIGHTS</button>
           <button type="button" class="mchip" data-fx="neonSpill">NEON ON ROOM</button>
           <button type="button" class="mchip" data-fx="filmGrain">FILM GRAIN</button>
+          <button type="button" class="mchip" data-fx="mastering" title="Quieter interior haze and material highlights; switch off for the previous grade">CINEMATIC MASTERING</button>
           <button type="button" class="mchip" data-fx="glassReflect">ROOM IN GLASS</button>
           <button type="button" class="mchip" data-fx="condensation">CONDENSATION</button>
           <button type="button" class="mchip" data-fx="broadcasts">CITY BROADCASTS</button>
@@ -381,29 +394,29 @@
       <div class="fcard" id="hifiUi">
         <div class="ftitle">── HI-FI / MUSIC ──</div>
         <div class="frow" style="margin-bottom:8px">
-          <div class="chip on" data-source="vinyl">VINYL</div>
-          <div class="chip" data-source="spotify">SPOTIFY</div>
-          <div class="chip" data-source="radio">RADIO</div>
-          <div class="btn amber" id="musicPow">POWER</div>
+          <button type="button" class="chip on" data-source="vinyl">VINYL</button>
+          <button type="button" class="chip" data-source="spotify">SPOTIFY</button>
+          <button type="button" class="chip" data-source="radio">RADIO</button>
+          <button type="button" class="btn amber" id="musicPow">POWER</button>
         </div>
         <div class="frow">
-          <div class="btn" id="musicPrev">PREV</div>
-          <div class="btn" id="musicPlay">PLAY / PAUSE</div>
-          <div class="btn" id="musicNext">NEXT</div>
+          <button type="button" class="btn" id="musicPrev">PREV</button>
+          <button type="button" class="btn" id="musicPlay">PLAY / PAUSE</button>
+          <button type="button" class="btn" id="musicNext">NEXT</button>
         </div>
       </div>
       <div class="fcard" id="tvUi">
         <div id="tvCaption"></div>
         <div class="ftitle">── TELEVISION ──</div>
         <div class="frow" style="margin-bottom:8px">
-          <div class="chip on" data-tvch="0">AMBIENT</div>
-          <div class="chip" data-tvch="1">ANIME</div>
-          <div class="chip" data-tvch="2">NIGHT DRIVE</div>
+          <button type="button" class="chip on" data-tvch="0">AMBIENT</button>
+          <button type="button" class="chip" data-tvch="1">ANIME</button>
+          <button type="button" class="chip" data-tvch="2">NIGHT DRIVE</button>
         </div>
         <div class="frow">
           <button class="chip" type="button" data-tvch="3">VESPER TV</button>
           <button class="chip" type="button" data-replay>PLAY PREMIERE</button>
-          <div class="btn amber" id="tvPow">POWER</div>
+          <button type="button" class="btn amber" id="tvPow">POWER</button>
         </div>
         <div class="rvol" id="vesperControls">
           <button type="button" id="interview" class="chip">INTERVIEW ↺</button><input type="range" aria-label="Vesper TV volume" min="0" max="150" step="1" data-vol="tv">
@@ -413,14 +426,14 @@
       <div class="fcard" id="winUi">
         <div class="ftitle">── WINDOW / WEATHER ──</div>
         <div class="frow" style="margin-bottom:8px">
-          <div class="btn" id="winToggle">OPEN WINDOW</div>
-          <div class="btn" id="winLean">LEAN OUT</div>
+          <button type="button" class="btn" id="winToggle">OPEN WINDOW</button>
+          <button type="button" class="btn" id="winLean">LEAN OUT</button>
         </div>
         <div class="frow">
-          <div class="chip on" data-weather="rain">RAIN</div>
-          <div class="chip" data-weather="snow">SNOW</div>
-<div class="chip" data-weather="thunderstorm">STORM</div>
-          <div class="chip" id="weatherLive">LIVE</div>
+          <button type="button" class="chip on" data-weather="rain">RAIN</button>
+          <button type="button" class="chip" data-weather="snow">SNOW</button>
+<button type="button" class="chip" data-weather="thunderstorm">STORM</button>
+          <button type="button" class="chip" id="weatherLive">LIVE</button>
           <span class="wxage" id="weatherAge" aria-live="polite"></span>
         </div>
       </div>

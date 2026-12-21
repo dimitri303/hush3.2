@@ -2,6 +2,7 @@
 // Split out of app.js in v3.1. Shared values arrive through init() once,
 // and per-frame values (the current canvas context, debug flags) through bindFrame().
 
+import { masterScale } from './mastering.js';
 import { clamp, rr } from '../core/math.js';
 import { RH, RW } from '../core/constants.js';
 import { SHOW_RACK_KNOBS } from './props.js';
@@ -238,7 +239,7 @@ export function drawFloorAndObjectPolishPass() {
   // RH * 0.40, a hard line across the whole frame). Every stop scales with
   // nightish, so it is drawn at globalAlpha = nightish.
   if (nightish > 0.001) {
-    cx.globalAlpha = nightish;
+    cx.globalAlpha = nightish * masterScale(gfx.mastering, 'floorSheen');
     cx.drawImage(floorSheenSprite(), 0, RH * 0.40, RW, RH * 0.60);
     cx.globalAlpha = 1;
   }
@@ -250,16 +251,20 @@ export function drawFloorAndObjectPolishPass() {
     const r = layout.table;
     const sh = tableSheenSprite(r);
     cx.save();
+    cx.globalAlpha = masterScale(gfx.mastering, 'tableSheen');
     cx.drawImage(sh.canvas, sh.x, sh.y, sh.w, sh.h);
+    cx.globalAlpha = 1;
 
     // A tiny animated sparkle line, almost invisible.
-    const sx = r.x + ((t * 10) % r.w);
-    const sparkle = cx.createLinearGradient(sx - 24, 0, sx + 24, 0);
-    sparkle.addColorStop(0, 'rgba(255,255,255,0)');
-    sparkle.addColorStop(0.5, 'rgba(210,240,255,0.075)');
-    sparkle.addColorStop(1, 'rgba(255,255,255,0)');
-    cx.fillStyle = sparkle;
-    cx.fillRect(sx - 24, sh.y + sh.h * 0.45, 48, 2);
+    if (!gfx.mastering) {
+      const sx = r.x + ((t * 10) % r.w);
+      const sparkle = cx.createLinearGradient(sx - 24, 0, sx + 24, 0);
+      sparkle.addColorStop(0, 'rgba(255,255,255,0)');
+      sparkle.addColorStop(0.5, 'rgba(210,240,255,0.075)');
+      sparkle.addColorStop(1, 'rgba(255,255,255,0)');
+      cx.fillStyle = sparkle;
+      cx.fillRect(sx - 24, sh.y + sh.h * 0.45, 48, 2);
+    }
 
     cx.restore();
   }
@@ -436,12 +441,15 @@ export function drawCinematicGradePass() {
 
   // 2. Colour grade — cool purple shadows, warmer window zone.
   cx.globalCompositeOperation = 'soft-light';
+  cx.globalAlpha = masterScale(gfx.mastering, 'shadowTint');
   const grade = cx.createLinearGradient(0, 0, 0, RH);
   grade.addColorStop(0,    `rgba(55,28,90,${0.14 + nightish * 0.07})`);
   grade.addColorStop(0.42, `rgba(90,45,80,${0.04})`);
   grade.addColorStop(1,    `rgba(28,14,44,${0.10 + nightish * 0.05})`);
   cx.fillStyle = grade;
   cx.fillRect(0, 0, RW, RH);
+
+  cx.globalAlpha = 1;
 
   // 3. Lamp spill — warm bloom from lamp position into the room.
   if ((state.lampGlow ?? +state.lampOn) > 0.01 && layout.lamp) {

@@ -329,6 +329,25 @@ await check('Christmas: the lights editor keeps M, F and Esc, and a billboard cl
   await context.close();
 });
 
+await check('Mastering is reversible, persists and keeps focus controls semantic', async () => {
+  const { page, context, errors } = await openPage();
+  await page.keyboard.press('m');
+  const control = page.locator('[data-fx="mastering"]');
+  assert.equal(await control.getAttribute('aria-pressed'), 'true');
+  await control.click();
+  assert.equal(await control.getAttribute('aria-pressed'), 'false');
+  await page.waitForFunction(() => !window.__hush.gfx.mastering);
+  await page.reload();
+  await page.waitForSelector('#init.hide', {state:'attached'});
+  await page.keyboard.press('m');
+  assert.equal(await control.getAttribute('aria-pressed'), 'false');
+  await control.click();
+  await page.waitForFunction(() => window.__hush.gfx.mastering);
+  assert.equal(await page.locator('#musicPlay').evaluate(el=>el.tagName),'BUTTON');
+  assert.deepEqual(errors,[]);
+  await context.close();
+});
+
 await browser.close();
 stopServer();
 for (const r of results) console.log(r.join(' · '));

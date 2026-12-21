@@ -1,3 +1,4 @@
+import { masterScale } from './mastering.js';
 import { paneTravel } from '../scene/weather-motion.js';
 // v3.1: optional scene effects, each switchable in Settings → Effects.
 // Window effects are called from window-view.js (inside the window clip);
@@ -36,6 +37,7 @@ export const FX_LIST = [
   ['passingLight', 'PASSING LIGHTS'],
   ['neonSpill', 'NEON ON ROOM'],
   ['filmGrain', 'FILM GRAIN'],
+  ['mastering', 'CINEMATIC MASTERING'],
   ['glassReflect', 'ROOM IN GLASS'],
   ['condensation', 'CONDENSATION'],
   ['broadcasts', 'CITY BROADCASTS'],
@@ -548,7 +550,7 @@ export function drawRoomFx(cx, RW, RH, dt) {
   // City colours on the glossy table and floor
   if (fxSettings.cityReflections && _refl) {
     const tp = timeProfile();
-    const a = 0.05 + 0.05 * tp.night;
+    const a = (0.05 + 0.05 * tp.night) * masterScale(fxSettings.mastering, 'floorReflection');
     const g = _reflMask.getContext('2d');
     g.globalCompositeOperation = 'copy';
     g.drawImage(_refl, 0, 0);
