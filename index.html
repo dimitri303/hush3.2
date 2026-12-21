@@ -425,14 +425,23 @@
       <div class="fcard" id="holoUi">
         <div class="ftitle">── HOLOCUBE / THEME ──</div>
         <div class="frow">
-          <div class="chip on" data-theme="classic">CLASSIC</div>
-          <div class="chip" data-theme="cool-world">COOL WORLD</div>
+          <button class="chip on" data-theme="classic">CLASSIC</button>
+          <button class="chip" data-theme="cool-world">COOL WORLD</button>
+        </div>
+        <div class="ftitle seasonTitle">SEASON</div>
+        <div class="frow">
+          <button class="chip" data-season="Original">ORIGINAL</button>
+          <button class="chip" data-season="Christmas 1985">CHRISTMAS 1985</button>
+          <button class="chip" data-season="Automatic">AUTO</button>
+          <span id="autoSeason" hidden>Christmas from 1 December to 5 January</span>
+          <button id="lightEditor" hidden>CHRISTMAS LIGHTS &nbsp; ›</button>
         </div>
       </div>
     </div>
     <div id="themeOverlay"></div>
     <div id="presenceToast"></div>
   </div>
+    <dialog id="christmasPanel" aria-labelledby="lightsTitle"></dialog>
   <div id="init">
     <div>
       <div class="logo">HUSH</div>

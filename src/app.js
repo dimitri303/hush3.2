@@ -1,3 +1,4 @@
+import { createChristmas } from './ui/christmas.js';
 import { advanceRain, rainSlope } from './scene/weather-motion.js';
 import { createState, createUi } from './core/state.js';
 import { createPresenceToast } from './ui/presence-toast.js';
@@ -425,6 +426,7 @@ window.addEventListener('pagehide',events.persist);
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) events.persist(); });
 events.enabled = fxSettings.rareEvents !== false;
 restoreSettings(state);
+const christmas = createChristmas(showLabel, () => setFocus(null));
 try {
   const res=localStorage.getItem('hush.resolution');
   if(['720p','900p','1080p'].includes(res)) gfx.qualityMode=res;
@@ -1192,9 +1194,11 @@ function render(ts) {
   resetCtx(); drawRecordPlayer();
   resetCtx(); drawHeadphones();
   resetCtx(); drawChair();
+  resetCtx(); christmas.draw(cx, Math.min(.25,frameSeconds), prefersReducedMotion(), _speakerEnergy, state.t, fxSettings.lowPower);
   resetCtx(); drawTV();
   resetCtx(); drawTvCrtIntegrationPass();
   resetCtx(); drawTableAndProps();
+  resetCtx(); christmas.table(cx);
   resetCtx(); drawGuestbook();
   resetCtx(); drawCube();
   resetCtx(); drawReactiveLighting();
