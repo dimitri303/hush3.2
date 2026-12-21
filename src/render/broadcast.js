@@ -1,3 +1,4 @@
+import { movingImage } from './sign-video.js';
 import { images } from '../assets/loader.js';
 import { artwork, broadcast } from '../scene/media.js';
 
@@ -10,7 +11,7 @@ export function filmFrame(ctx,tile,x,y,w,h) {
     cw-4,ch-4,x,y,w,h);
 }
 
-function futureAd(ctx,ad,x,y,w,h,lettering,progress){
+function futureAd(ctx,ad,x,y,w,h,lettering,progress,video){
   const img=images.future;
   if(!img?.naturalWidth) return;
   const tile=img.naturalWidth/2;
@@ -22,6 +23,7 @@ function futureAd(ctx,ad,x,y,w,h,lettering,progress){
   ctx.fillRect(x,y,w,h);
   ctx.drawImage(img,ad.tile%2*tile+pad,Math.floor(ad.tile/2)*tile+pad,
     size,size,x,y,width,h);
+  movingImage(ctx,video,x,y,width,h);
   if(!lettering) return;
   if(!wide){
     ctx.fillStyle='#090816e0';
@@ -37,9 +39,9 @@ function futureAd(ctx,ad,x,y,w,h,lettering,progress){
   ctx.fillText(ad.line,mid,y+h*(wide ? .71 : .953),max);
 }
 
-export function printAd(ctx,id,x,y,w,h,lettering=true,progress=0) {
+export function printAd(ctx,id,x,y,w,h,lettering=true,progress=0,video=null) {
   const ad=artwork[id];
-  if(ad?.tile!=null) return futureAd(ctx,ad,x,y,w,h,lettering,progress);
+  if(ad?.tile!=null) return futureAd(ctx,ad,x,y,w,h,lettering,progress,video);
   const film=artwork[id]?.film;
   if(film){
     const wide=w>h*1.45;

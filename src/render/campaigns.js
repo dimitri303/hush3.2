@@ -1,3 +1,4 @@
+import { signs } from './sign-video.js';
 import { DECEMBER, winterFilm } from '../scene/december.js';
 import { images } from '../assets/loader.js';
 import { powerCutAt, campaignAt, DARK, ORIGINAL } from '../scene/districts.js';
@@ -7,7 +8,7 @@ import { printAd } from './broadcast.js';
 const paint = [[95,162,221],[67,190,230],[200,122,184],[114,160,224]];
 const screens = paint.map(() => ({ current: ORIGINAL, previous: ORIGINAL, mix: 1, started: 0 }));
 
-function drawTile(ctx, id, q, bounds, img, strength, december) {
+function drawTile(ctx, id, q, bounds, img, strength, december, video) {
   if (id === ORIGINAL || strength <= 0) return;
   ctx.save();
   ctx.globalAlpha = strength;
@@ -29,7 +30,7 @@ function drawTile(ctx, id, q, bounds, img, strength, december) {
       const height=Math.hypot(bl.x-tl.x,bl.y-tl.y);
       if (width && height) {
         ctx.scale(1/width,1/height);
-        printAd(ctx,id,0,0,width,height);
+        printAd(ctx,id,0,0,width,height,true,0,video);
       }
       ctx.restore();
       return;
@@ -88,7 +89,7 @@ export function drawCampaign(ctx, q, b, i, env, settings, intensity, light) {
   ctx.globalCompositeOperation = 'source-over';
   const opacity = id => id === DARK ? 0.96 : Math.min(0.98, 0.86 + intensity * 0.13);
   if (mix < 1) drawTile(ctx, old, q, b, img, opacity(old) * (next === ORIGINAL ? 1 - mix : Math.min(1, (1 - mix) * 4)),env.december);
-  drawTile(ctx, next, q, b, img, opacity(next) * mix,env.december);
+  drawTile(ctx, next, q, b, img, opacity(next) * mix,env.december,mix===1 ? signs.frame(i,next) : null);
   ctx.globalCompositeOperation = 'screen';
   ctx.fillStyle = colour;
   ctx.globalAlpha = light.level * (0.19 + (reduced ? 0 : 0.025 * Math.sin(time * 0.23 + i)));
