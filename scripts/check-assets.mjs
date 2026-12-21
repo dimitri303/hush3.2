@@ -9,7 +9,7 @@ Object.values(ASSETS).forEach((f) => check(ASSET_DIR + f));
 Object.values(HIRES).forEach((f) => check(ASSET_DIR + f));
 
 // Media referenced by path in source files
-for (const file of ['../src/app.js', '../src/audio/engine.js', '../src/audio/foley.js', '../src/render/christmas.js']) {
+for (const file of ['../src/app.js', '../src/audio/engine.js', '../src/audio/foley.js', '../src/render/christmas.js', '../src/render/december.js']) {
   const src = readFileSync(new URL(file, import.meta.url), 'utf8');
   for (const m of src.matchAll(/'(assets\/[^']+\.(?:mp4|mp3|wav|webp|png))'/g)) check(m[1]);
 }

@@ -1,3 +1,4 @@
+import { createDecemberCampaign,drawTowerPoster } from './render/december.js';
 import { createChristmas } from './ui/christmas.js';
 import { advanceRain, rainSlope } from './scene/weather-motion.js';
 import { createState, createUi } from './core/state.js';
@@ -426,6 +427,7 @@ window.addEventListener('pagehide',events.persist);
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) events.persist(); });
 events.enabled = fxSettings.rareEvents !== false;
 restoreSettings(state);
+const december = createDecemberCampaign();
 const christmas = createChristmas(showLabel, () => setFocus(null));
 try {
   const res=localStorage.getItem('hush.resolution');
@@ -613,7 +615,12 @@ function microEnabled() { return gfx.microMotion && gfx.microMotionStrength > 0;
 // without a proxy every composite* function would draw to the stale visibleCtx and get
 // wiped by endSupersampledRender. cxProxy always forwards to the current cx target.
 // ── Split-out render modules (v3.1) ───────────────────
-init_window({ canvas, layout, mixRGB3, rgbaFromRGB, state, timeProfile, visibleCtx });
+function winterSkyline(c,dt,night){
+  if(!christmas.enabled)return;
+  christmas.city(c,dt,env.reduced,_speakerEnergy,fxSettings.lowPower,night,events.get('blackout'));
+  if(december.slot)drawTowerPoster(c,december,events,night,cityFxSettings.billboardIntensity,env.reduced);
+}
+init_window({ winterSkyline, canvas, layout, mixRGB3, rgbaFromRGB, state, timeProfile, visibleCtx });
 init_props({ THEMES, animeVideo, getRenderScale, layout, state, timeProfile });
 init_cinematic({ gfx, layout, state, timeProfile });
 init_sceneFx({ layout, state, timeProfile, env, events });
@@ -621,6 +628,7 @@ initGlass({ state, env, fx: fxSettings, timeProfile, layout });
 setAudioFx(fxSettings);
 initCityLife({ env, events, getCrop: () => (cityCrop.ok ? cityCrop : null), fx: fxSettings, state });
 setBillboardEnv({
+  december,
   get reduced() { return env.reduced; },
   get time() { return env.time; },
   get hour() { return fxSettings.cityRoutine ? env.hour : 22; },
@@ -1183,6 +1191,8 @@ function render(ts) {
 
   cx.clearRect(0, 0, RW, RH);
   resetCtx(); drawRoom();
+  december.update(christmas.enabled && fxSettings.campaigns && cityFxSettings.enabled &&
+    cityFxSettings.billboardMode==='alive' && cityFxSettings.billboardIntensity>0, env, broadcast.premiere);
   resetCtx(); drawWindowView(dt);
   resetCtx(); drawForegroundFrame();
   resetCtx(); drawWindowGlassRichnessPass();

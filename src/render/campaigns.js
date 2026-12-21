@@ -1,3 +1,4 @@
+import { DECEMBER, winterFilm } from '../scene/december.js';
 import { images } from '../assets/loader.js';
 import { powerCutAt, campaignAt, DARK, ORIGINAL } from '../scene/districts.js';
 
@@ -6,7 +7,7 @@ import { printAd } from './broadcast.js';
 const paint = [[95,162,221],[67,190,230],[200,122,184],[114,160,224]];
 const screens = paint.map(() => ({ current: ORIGINAL, previous: ORIGINAL, mix: 1, started: 0 }));
 
-function drawTile(ctx, id, q, bounds, img, strength) {
+function drawTile(ctx, id, q, bounds, img, strength, december) {
   if (id === ORIGINAL || strength <= 0) return;
   ctx.save();
   ctx.globalAlpha = strength;
@@ -17,6 +18,11 @@ function drawTile(ctx, id, q, bounds, img, strength) {
     // Map to the billboard axes, including the downhill slant on West Exchange.
     const {tl, tr, bl} = q;
     ctx.transform(tr.x - tl.x, tr.y - tl.y, bl.x - tl.x, bl.y - tl.y, tl.x, tl.y);
+    if(id===DECEMBER){
+      ctx.drawImage(december.art.wide,0,0,1,1);
+      ctx.restore();
+      return;
+    }
     if (id>=6 || brands[id]?.tile!=null) {
       // Undo the unit-square scale before cropping the portrait to its screen.
       const width=Math.hypot(tr.x-tl.x,tr.y-tl.y);
@@ -42,6 +48,8 @@ export function drawCampaign(ctx, q, b, i, env, settings, intensity, light) {
   const offline = env.events.get('billboardOff');
   let next = campaignAt(i, hour, time * settings.billboardAnimSpeed);
   if (images.vale?.naturalWidth) next=cityBooking(i,next);
+  const slot=env.december?.slot;
+  if(next!==DARK && ((slot==='wide' && i===2) || (slot==='west' && i===0))) next=DECEMBER;
   if (!env.campaigns || !img?.naturalWidth || !img.complete) next = ORIGINAL;
   if ((offline && offline.seed % screens.length === i)
       || powerCutAt(env.events.get('blackout'), b.x + b.w / 2, b.y + b.h / 2)) next = DARK;
@@ -52,15 +60,16 @@ export function drawCampaign(ctx, q, b, i, env, settings, intensity, light) {
   }
   const u = Math.max(0, Math.min(1, (time - screen.started) / (reduced ? 4 : 1.8)));
   const mix = screen.mix = u * u * (3 - 2 * u);
-  const old = screen.previous;
-  const a = brands[old]?.rgb ?? paint[i], z = brands[next]?.rgb ?? paint[i];
+  const old = screen.previous===DECEMBER && (!env.december?.art || !env.campaigns || !env.december.active) ? ORIGINAL : screen.previous;
+  const a = old===DECEMBER ? winterFilm.rgb : brands[old]?.rgb ?? paint[i];
+  const z = next===DECEMBER ? winterFilm.rgb : brands[next]?.rgb ?? paint[i];
   light.r = Math.round(a[0] + (z[0] - a[0]) * mix);
   light.g = Math.round(a[1] + (z[1] - a[1]) * mix);
   light.b = Math.round(a[2] + (z[2] - a[2]) * mix);
   light.x = b.x + b.w / 2;
   light.y = b.y + b.h / 2;
   light.level = intensity * ((old === DARK ? 0 : 1 - mix) + (next === DARK ? 0 : mix));
-  light.title = brands[next]?.name ?? (next === DARK ? 'off' : 'original');
+  light.title = next===DECEMBER ? winterFilm.name : brands[next]?.name ?? (next === DARK ? 'off' : 'original');
   const colour = 'rgb(' + light.r + ',' + light.g + ',' + light.b + ')';
   ctx.save();
   ctx.globalCompositeOperation = 'screen';
@@ -78,8 +87,8 @@ export function drawCampaign(ctx, q, b, i, env, settings, intensity, light) {
   ctx.clip();
   ctx.globalCompositeOperation = 'source-over';
   const opacity = id => id === DARK ? 0.96 : Math.min(0.98, 0.86 + intensity * 0.13);
-  if (mix < 1) drawTile(ctx, old, q, b, img, opacity(old) * (next === ORIGINAL ? 1 - mix : Math.min(1, (1 - mix) * 4)));
-  drawTile(ctx, next, q, b, img, opacity(next) * mix);
+  if (mix < 1) drawTile(ctx, old, q, b, img, opacity(old) * (next === ORIGINAL ? 1 - mix : Math.min(1, (1 - mix) * 4)),env.december);
+  drawTile(ctx, next, q, b, img, opacity(next) * mix,env.december);
   ctx.globalCompositeOperation = 'screen';
   ctx.fillStyle = colour;
   ctx.globalAlpha = light.level * (0.19 + (reduced ? 0 : 0.025 * Math.sin(time * 0.23 + i)));

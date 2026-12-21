@@ -1,4 +1,6 @@
-import { palettes,modes,pattern } from '../scene/christmas.js';
+import { winterLights } from '../scene/december.js';
+import { powerCutAt } from '../scene/districts.js';
+import { palettes,modes,pattern,groups } from '../scene/christmas.js';
 
 const tau=2*Math.PI;
 function surface(w,h) {
@@ -103,26 +105,28 @@ function makeScene(image,wall){
   saucer.globalAlpha=.88;
   saucer.drawImage(image,697,873,457,280,859,930,103,55);
   return {side:side.canvas,cable:cable.canvas,mantel:mantel.canvas,saucer:saucer.canvas,
-    strings:[strand(fir,1330,60,590,920),strand(window,330,94,1240,510),strand(garland,570,600,650,136)]};
+    strings:[strand(fir,1330,60,590,920),strand(window,330,94,1240,510),strand(garland,570,600,650,136),
+      strand(winterLights(),427,178,1071,445)]};
 }
 function stamp(c,texture,x,y,rx,ry,a){
   if(a<.002)return;
   c.globalAlpha=Math.min(1,a);
   c.drawImage(texture,x-rx,y-ry,rx*2,ry*2);
 }
-function illuminate(room,line,s,delta,reduced,energy,group,lowPower){
+function illuminate(room,line,s,delta,reduced,energy,group,lowPower,cut=null){
   // Reuse steady lights and limit the animated layers independently of the room.
   line.age+=delta;
   const c=line.layer;
   const continuous=s.mode==='Music Reactive'||s.mode==='Chasing'||s.mode==='Sequential';
   const interval=lowPower ? .095 : continuous ? .032 : .049;
-  const refresh=line.dirty || line.reduced!==reduced ||
+  const refresh=cut || line.hadCut || line.dirty || line.reduced!==reduced ||
     (!line.asleep && line.age>=interval);
   if(refresh){
+    line.hadCut=!!cut;
     line.reduced=reduced;
     c.clearRect(line.x,line.y,line.w,line.h);
     line.spill.clearRect(line.x,line.y,line.w+4,line.h+4);
-    drawBulbs(c,line,s,line.age,reduced,energy,group);
+    drawBulbs(c,line,s,line.age,reduced,energy,group,cut);
     c.save();
     c.globalCompositeOperation='lighter';
     c.drawImage(line.spill.canvas,line.x,line.y,line.w,line.h);
@@ -132,7 +136,7 @@ function illuminate(room,line,s,delta,reduced,energy,group,lowPower){
   if(!s.power && line.asleep)return;
   room.drawImage(c.canvas,line.x,line.y);
 }
-function drawBulbs(c,line,s,dt,reduced,energy,group){
+function drawBulbs(c,line,s,dt,reduced,energy,group,cut){
   const {points,spill}=line;
   spill.globalCompositeOperation='lighter';
   if(line.dirty){
@@ -157,7 +161,7 @@ function drawBulbs(c,line,s,dt,reduced,energy,group){
     b.level=reduced || !vintage ? target :
       target+(b.level-target)*Math.exp(-dt/(target>b.level ? .07:.17));
     if(Math.abs(b.level-target)>.001)line.asleep=false;
-    if(b.level<.003)continue;
+    if(b.level<.003 || (cut && powerCutAt(cut,b.x,b.y)))continue;
     const fading=mode==='Colour Fade';
     const pos=fading?t*.5:i;
     const idx=Math.floor(pos)%paints.length;
@@ -182,7 +186,7 @@ function drawBulbs(c,line,s,dt,reduced,energy,group){
       }else if(group===1){
         stamp(spill,paint,b.x,b.y-18,64,58,alpha*spread*.47);
         if(b.x>425)stamp(c,paint,b.x+3,b.y+9,5,6,alpha*spread*.45);
-      }else stamp(spill,paint,b.x,675,42,19,alpha*spread*.82);
+      }else if(group===2)stamp(spill,paint,b.x,675,42,19,alpha*spread*.82);
     }
     c.globalAlpha=Math.min(1,a*1.38);
     c.fillStyle=vintage?(a<.28?'#ff9d45':'#fff0c6'):'#f7ffff';
@@ -217,5 +221,13 @@ export function createChristmasRenderer(settings,onError){
   function table(c){
     if(scene)c.drawImage(scene.saucer,830,925);
   }
-  return {draw,table,invalidate(group){scene?.strings.forEach((s,i)=>{if(i===group || group===3)s.dirty=true;});}};
+  function city(c,dt,reduced,energy,lowPower,night,cut){
+    if(!scene)return;
+    c.save();
+    c.globalCompositeOperation='lighter';
+    c.globalAlpha=.27+.73*night;
+    illuminate(c,scene.strings[3],settings.strings[3],dt,reduced,energy,3,lowPower,cut);
+    c.restore();
+  }
+  return {draw,table,city,invalidate(group){scene?.strings.forEach((s,i)=>{if(i===group || group===groups.length)s.dirty=true;});}};
 }
