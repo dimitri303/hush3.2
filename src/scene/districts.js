@@ -23,7 +23,7 @@ export function campaignAt(screen, hour, seconds) {
       return ((slot >> 1) + (h >= 17 && h < 22 ? 1 : 0)) % 2 ? 2 : 1;
     case 1: // Fashion photographs share the square sign with the painted fish.
       if (h >= 2 && h < 9) return DARK;
-      return [10, 5, ORIGINAL][slot % 3];
+      return [10, 5, 10, ORIGINAL][slot % 4];
     case 2:
       if (h >= 2 && h < 7) return DARK;
       if (h >= 7 && h < 19) return ORIGINAL;

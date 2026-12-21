@@ -75,7 +75,7 @@ Each pass module exports a factory that returns a `render` function and a `compo
 
 - **Season:** chosen on the Holocube card (ORIGINAL, CHRISTMAS 1985, AUTO = 1 December to 5 January), saved under `hush.christmas.v1`. `src/scene/christmas.js` holds the four light groups (Tree, Window, Garland, City; the editor's fifth button, All, is `groups.length`), `src/render/christmas.js` draws them, and `src/ui/christmas.js` builds the lights editor (a modal `<dialog>`; the M, F and Esc handlers leave keys alone while a dialog is open).
 - **December in Tokyo:** `src/render/december.js` / `src/scene/december.js` run the Harper Vale campaign (tower poster, wide and West Exchange slots) while the season is on.
-- **Video billboards** (`src/render/sign-video.js`, Settings → Effects → VIDEO BILLBOARDS): one silent 4 s clip at a time, looped for 20 s (`RUN`) with a dissolve over each loop, only while its advert is fully on its sign, then a 5 s gap (`GAP`) and a 45 s rest per clip (`REST`). Off in Low Power, reduced motion and during the premiere. `env.time` starts at 0 on every load, so the booking order in `campaignAt` (`src/scene/districts.js`) decides which clips appear first; keep every clip's booking early in its sign's rotation.
+- **Video billboards** (`src/render/sign-video.js`, Settings → Effects → VIDEO BILLBOARDS): silent 192 px clips, one per sign and all at once, each looping (with a dissolve over the join) while its advert is fully on its sign. Off in Low Power, reduced motion and during the premiere. `env.time` starts at 0 on every load, so the booking order in `campaignAt` (`src/scene/districts.js`) decides which clips appear first; keep every clip's booking early in its sign's rotation.
 
 ### Render modules (split out of app.js in v3.1)
 
