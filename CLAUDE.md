@@ -11,7 +11,7 @@ pnpm preview      # Preview production build
 pnpm typecheck    # TypeScript validation (no emit)
 pnpm check:assets # Every loaded asset exists in public/assets (also runs in CI on PRs)
 pnpm test         # Regression tests (node:test, tests/*.test.mjs): London clock and sun, live weather, guestbook storage, radio volume and station fallback, city routine, storm, trains, rare events
-pnpm test:e2e     # Browser smoke test (tests/e2e/smoke.mjs, after pnpm build): Settings focus, full screen on desktop and touch, radio station switching, every rare event/strike/train/glass/debug panel/room sound without errors. Set HUSH_CHROME to a Chromium path if Playwright's own browser isn't installed. Not run in CI.
+pnpm test:e2e     # Browser smoke test (tests/e2e/smoke.mjs, after pnpm build): Settings focus, full screen on desktop and touch, radio station switching, every rare event/strike/train/glass/debug panel/room sound without errors, Christmas lights editor keys and a billboard clip playing. Set HUSH_CHROME to a Chromium path if Playwright's own browser isn't installed. Not run in CI.
 ```
 
 There is no lint script. `.github/workflows/ci.yml` runs typecheck, tests, check:assets and build on every pull request. Tests import the small DOM-light modules directly under Node with stand-ins from `tests/setup.mjs`; keep new logic that is worth testing in such modules (pass browser APIs in, as `startLiveWeather` takes `fetchImpl`).
@@ -70,6 +70,12 @@ Each pass module exports a factory that returns a `render` function and a `compo
 - **Settings → Effects** gained CITY ROUTINES, TRAINS, PASSING LIGHTS, NEON ON ROOM, ROOM IN GLASS, CONDENSATION, RARE EVENTS, SILL DRIPS, OBJECT SOUNDS (all on by default).
 - **Debug:** with debug mode on (Ctrl+Shift+G), E opens the environment panel (`src/debug/env-panel.js`, lazy): effect toggles, time override, trigger any rare event, strikes, trains, soak/dry glass, audio layer isolation, city-cell and route view, live costs.
 - **Measuring:** `node scripts/perf.mjs <label> [secs]` after `pnpm build` records render work per frame for fixed scenes at 720p, 900p and 1080p, plus screenshots, to `perf-out/` (git-ignored). `PASSES=off` isolates scene drawing from the post passes. Only compare runs from the same machine.
+
+### Christmas 1985 and video billboards
+
+- **Season:** chosen on the Holocube card (ORIGINAL, CHRISTMAS 1985, AUTO = 1 December to 5 January), saved under `hush.christmas.v1`. `src/scene/christmas.js` holds the four light groups (Tree, Window, Garland, City; the editor's fifth button, All, is `groups.length`), `src/render/christmas.js` draws them, and `src/ui/christmas.js` builds the lights editor (a modal `<dialog>`; the M, F and Esc handlers leave keys alone while a dialog is open).
+- **December in Tokyo:** `src/render/december.js` / `src/scene/december.js` run the Harper Vale campaign (tower poster, wide and West Exchange slots) while the season is on.
+- **Video billboards** (`src/render/sign-video.js`, Settings → Effects → VIDEO BILLBOARDS): one silent 4 s clip at a time, only while its advert is fully on its sign, with a global gap and a per-clip cooldown. Off in Low Power, reduced motion, 720p and during the premiere. `env.time` starts at 0 on every load, so the booking order in `campaignAt` (`src/scene/districts.js`) decides which clips appear first; keep every clip's booking early in its sign's rotation.
 
 ### Render modules (split out of app.js in v3.1)
 
