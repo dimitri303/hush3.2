@@ -2,10 +2,11 @@
 // Only a small selection of passing vehicles are audible, with a distance
 // floor and a single exterior detail voice so the apartment remains quiet.
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+// [key, seconds, where the recording is loudest as a fraction of its length]
 const variants = {
-  flight: [['flyby', 8], ['flybyLight', 8], ['flybyHeavy', 10]],
-  street: [['streetPass', 7]],
-  response: [['siren', 15], ['sirenAlt', 18]],
+  flight: [['flyby', 8, 0.5], ['flybyLight', 8, 0.5], ['flybyHeavy', 10, 0.5]],
+  street: [['streetPass', 7, 0.27]],
+  response: [['siren', 15, 0.35], ['sirenAlt', 18, 0.25]],
 };
 const progress = (kind, source) => kind === 'flight'
   ? (source.dir > 0 ? source.x : 1 - source.x)
@@ -30,7 +31,7 @@ export function createCitySoundTracker(random = Math.random) {
   const seen = new WeakSet(), plans = new WeakMap(), last = {};
   function make(kind, source) {
     const list = variants[kind].filter(v => variants[kind].length === 1 || v[0] !== last[kind]);
-    const [key, duration] = list[Math.min(list.length - 1, Math.floor(random() * list.length))];
+    const [key, duration, peak] = list[Math.min(list.length - 1, Math.floor(random() * list.length))];
     const sizeNear = kind === 'flight' ? clamp((source.size - 1.1) / 1.2, 0, 1) : 0.35;
     const near = clamp(0.12 + 0.30 * sizeNear + random() * 0.26, 0.12, 0.66);
     let rate = 0.88 + random() * 0.22, begin, end;
@@ -39,11 +40,19 @@ export function createCitySoundTracker(random = Math.random) {
       begin = clamp(0.5 - half, 0.14, 0.46);
       end = clamp(0.5 + half, 0.54, 0.86);
     } else if (kind === 'response') {
-      begin = 0.04; end = 0.96;
-      rate = clamp(duration / (source.dur * (end - begin)), 0.65, 1.35);
+      // Keep the siren near its recorded pitch: a slowed siren sounds wrong.
+      // The recording fades out on its own if it is shorter than the event.
+      rate = 0.94 + random() * 0.12;
+      begin = 0.04;
+      end = Math.min(0.96, begin + duration / rate / source.dur);
     } else {
-      begin = 0.04; end = 0.96;
-      rate = clamp(duration * (source.speed || 0.15) / (end - begin), 0.7, 1.4);
+      // Line the loudest moment of the tyre pass up with the middle of the
+      // light sweep (the sweep is brightest at p = 0.5). Faster cars pitch up a little.
+      const speed = source.speed || 0.15;
+      rate = clamp(0.8 + speed * 1.6, 0.9, 1.2);
+      const span = duration * speed / rate;
+      begin = Math.max(0, 0.5 - peak * span);
+      end = begin + span;
     }
     return {kind, source, near, key, duration, rate, begin, end};
   }

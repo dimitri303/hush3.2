@@ -757,7 +757,7 @@ export function updateEnvironmentAudio(env, state, events) {
   }
   if (_city) _trains(env, open);
   // New city pass-by samples share the existing window filter and City volume.
-  const cityEnabled = _fx.citySoundEvents !== false && !document.hidden && _vol.city > 0 && _vol.master > 0;
+  const cityEnabled = _fx.citySoundEvents !== false && L.traffic && !document.hidden && _vol.city > 0 && _vol.master > 0;
   citySounds.tick({
     now, enabled: cityEnabled,
     flights: _fx.flyingCars === false ? [] : env.airCars,
