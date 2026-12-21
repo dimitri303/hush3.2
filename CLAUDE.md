@@ -10,7 +10,7 @@ pnpm build        # Production build
 pnpm preview      # Preview production build
 pnpm typecheck    # TypeScript validation (no emit)
 pnpm check:assets # Every loaded asset exists in public/assets (also runs in CI on PRs)
-pnpm test         # Regression tests (node:test, tests/*.test.mjs): London clock and sun, live weather, guestbook storage, radio volume and station fallback, city routine, storm, trains, rare events
+pnpm test         # Regression tests (node:test, tests/*.test.mjs): London clock and sun, live weather, guestbook storage, radio volume and station fallback, city routine, storm, trains, rare events, layer repaint gate
 pnpm test:e2e     # Browser smoke test (tests/e2e/smoke.mjs, after pnpm build): Settings focus, full screen on desktop and touch, radio station switching, every rare event/strike/train/glass/debug panel/room sound without errors, Christmas lights editor keys and a billboard clip playing. Set HUSH_CHROME to a Chromium path if Playwright's own browser isn't installed. Not run in CI.
 ```
 
@@ -38,7 +38,7 @@ Hush (currently v3.1) is a browser-based cinematic 3D room visualization rendere
 | Lens treatment | `src/render/passes/lens.js` | `lensCanvas` | Film grain, chromatic aberration, halation |
 | Depth polish | `src/render/passes/depth-polish.js` | `depthCanvas` | Focal depth enhancement |
 
-Each pass module exports a factory that returns a `render` function and a `composite` function. Heavy passes (atmosphere, material, reflection) are throttled — they only re-render every Nth frame. The pass order and the debug preview logic live in one `runPass` table inside `render()`.
+Each pass module exports a factory that returns a `render` function and a `composite` function. Contact shadows, atmosphere, light wrap, material, reflection and grade repaint only when their inputs change (`src/render/passes/repaint-gate.js`, keys built in the `paint` object in `render()`): if you make one of them read a new input, add it to that pass's key or it will go stale. Colour grade and depth polish are fixed gradients, baked together into a gain and a lift layer (`colour-grade.js`) and composited in two draws; depth polish has no composite of its own. Film grain is blended straight onto the frame at the end of the lens pass, never into the lens canvas, because overlay needs the picture underneath. The pass order and the debug preview logic live in one `runPass` table inside `render()`.
 
 ### Performance rules (v3.1)
 
@@ -67,7 +67,7 @@ Each pass module exports a factory that returns a `render` function and a `compo
 - **`src/render/glass.js`**: water beads that gather, merge, run and dry with `env.wetness`; refraction from one small snapshot of the view three times a second (never a canvas copying itself per drop); condensation sprite; the lamp and TV reflected in the glass; everything follows the sliding panes.
 - **Room light** (`scene-fx.js`): passing light on the ceiling, billboard colour on the sill and floor, window-shaped lightning, TV light that fades out with the set.
 - **Audio** (`engine.js`, `updateEnvironmentAudio`, ~10 Hz): window acoustics follow `state.winAnim` (rain and city low-pass and level), the city bed is always on and muffled when closed, trains are heard where they are on screen, drips, recorded nighttime traffic, object sounds (amp relay, needle, CRT, lamp, window). `roomBus` has its own ROOM slider (`hush.volume.v1`). Nothing ambient touches `musicBus`, so the speaker visualiser only follows music.
-- **Settings → Effects** gained CITY ROUTINES, TRAINS, PASSING LIGHTS, NEON ON ROOM, ROOM IN GLASS, CONDENSATION, RARE EVENTS, SILL DRIPS, OBJECT SOUNDS (all on by default).
+- **Settings → Effects** gained CITY ROUTINES, TRAINS, PASSING LIGHTS, NEON ON ROOM, FILM GRAIN, ROOM IN GLASS, CONDENSATION, RARE EVENTS, SILL DRIPS, OBJECT SOUNDS (all on by default).
 - **Debug:** with debug mode on (Ctrl+Shift+G), E opens the environment panel (`src/debug/env-panel.js`, lazy): effect toggles, time override, trigger any rare event, strikes, trains, soak/dry glass, audio layer isolation, city-cell and route view, live costs.
 - **Measuring:** `node scripts/perf.mjs <label> [secs]` after `pnpm build` records render work per frame for fixed scenes at 720p, 900p and 1080p, plus screenshots, to `perf-out/` (git-ignored). `PASSES=off` isolates scene drawing from the post passes. Only compare runs from the same machine.
 

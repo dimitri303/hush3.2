@@ -9,13 +9,14 @@ export function createLensPass(deps) {
     glowCanvas,
     grainTileCanvas,
     ngx,
+    filmGrain,
     cx,
     scaledPx,
     configurePassCanvas,
     resetPassContext
   } = deps;
 
-  let lastGrainUpdate = 0;
+  let lastGrainUpdate = -Infinity;
   const grainImageData = ngx.createImageData(256, 256);
   let grainPattern = null;
   const scanTileCanvas = document.createElement('canvas');
@@ -38,14 +39,13 @@ export function createLensPass(deps) {
   function regenerateGrainTile() {
     const d = grainImageData.data;
     for (let i = 0; i < d.length; i += 4) {
-      const v = 118 + Math.random() * 38;
+      const v = 32 + Math.random() * 192; // centred on mid grey, so it averages out
       d[i] = v; d[i + 1] = v; d[i + 2] = v; d[i + 3] = 255;
     }
     ngx.putImageData(grainImageData, 0, 0);
   }
 
   function maybeUpdateGrain() {
-    if (!gfx.grain) return;
     const now = performance.now();
     const interval = gfx.qualityMode === '720p' ? 140 : gfx.qualityMode === '900p' ? 105 : 83;
     if (now - lastGrainUpdate > interval) {
@@ -54,21 +54,26 @@ export function createLensPass(deps) {
     }
   }
 
-  function drawLensGrain() {
-    if (!gfx.grain || gfx.grainStrength <= 0) return;
-    maybeUpdateGrain();
-    lnx.save();
-    lnx.globalCompositeOperation = 'overlay';
-    lnx.globalAlpha = gfx.grainStrength;
+  // Blended straight onto the frame. Overlay needs the picture underneath: drawn
+  // into the empty lens canvas it became a flat grey veil that lifted the blacks.
+  function drawGrainOver(blend, alpha, sx, sy) {
+    cx.save();
+    cx.globalCompositeOperation = blend;
+    cx.globalAlpha = alpha;
     grainPattern ||= lnx.createPattern(grainTileCanvas, 'repeat');
-    if (grainPattern) {
-      lnx.fillStyle = grainPattern;
-      const ox = Math.floor((state.t * 17) % 256);
-      const oy = Math.floor((state.t * 11) % 256);
-      lnx.translate(-ox, -oy);
-      lnx.fillRect(ox, oy, RW + 256, RH + 256);
-    }
-    lnx.restore();
+    cx.fillStyle = grainPattern;
+    const ox = Math.floor((state.t * sx) % 256);
+    const oy = Math.floor((state.t * sy) % 256);
+    cx.translate(-ox, -oy);
+    cx.fillRect(ox, oy, RW, RH);
+    cx.restore();
+  }
+
+  function drawLensGrain() {
+    if (!gfx.grain || !filmGrain()) return;
+    maybeUpdateGrain();
+    if (gfx.grainStrength > 0) drawGrainOver('overlay', gfx.grainStrength, 17, 11);
+    if (state.theme === 'cool-world') drawGrainOver('multiply', 0.022, 13, 7); // ink boost
   }
 
   function drawSimpleEdgeChroma() {
@@ -118,32 +123,12 @@ export function createLensPass(deps) {
     lnx.restore();
   }
 
-  function drawCoolWorldInkBoost() {
-    if (state.theme !== 'cool-world') return;
-    if (!grainPattern) {
-      regenerateGrainTile();
-      grainPattern = lnx.createPattern(grainTileCanvas, 'repeat');
-    }
-    if (!grainPattern) return;
-    lnx.save();
-    lnx.globalCompositeOperation = 'multiply';
-    lnx.globalAlpha = 0.022;
-    lnx.fillStyle = grainPattern;
-    const ox = Math.floor((state.t * 13) % 256);
-    const oy = Math.floor((state.t * 7) % 256);
-    lnx.translate(-ox, -oy);
-    lnx.fillRect(ox, oy, RW + 256, RH + 256);
-    lnx.restore();
-  }
-
   function renderLensPass() {
     clearLensCanvas();
     if (!gfx.lensTreatment && !gfx.lensPreview) return;
     drawLensHalation();
     drawSimpleEdgeChroma();
     drawScanTexture();
-    drawLensGrain();
-    drawCoolWorldInkBoost();
   }
 
   function compositeLensTreatment() {
@@ -154,6 +139,7 @@ export function createLensPass(deps) {
     cx.filter = 'none';
     cx.drawImage(lensCanvas, 0, 0, lensCanvas.width, lensCanvas.height, 0, 0, RW, RH);
     cx.restore();
+    drawLensGrain();
   }
 
   return { renderLensPass, compositeLensTreatment };

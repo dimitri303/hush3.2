@@ -28,6 +28,7 @@ import { createLightWrapPass } from './render/passes/light-wrap.js';
 import { createMaterialPass } from './render/passes/material.js';
 import { createColourGradePass } from './render/passes/colour-grade.js';
 import { createLensPass } from './render/passes/lens.js';
+import { createRepaintGate, lightStep } from './render/passes/repaint-gate.js';
 import { createReflectionPass } from './render/passes/reflection.js';
 import { createContactShadowPass } from './render/passes/contact-shadows.js';
 import { createDepthPolishPass } from './render/passes/depth-polish.js';
@@ -60,13 +61,11 @@ import {
   drawSpeakerDrivers, drawSpeakerCalibOverlay, saveSpeakerDrivers,
 } from './render/speaker-drivers.js';
 import { RW, RH } from './core/constants.js';
-import { init as init_window, bindFrame as bindFrame_window, cityCrop, NEON_ANCHORS, apartmentMoments, checkCssScaling, drawCityDirect, drawForegroundFrame, drawRoom, drawWindowView, droneLights, glassDroplets, logCityRenderData, rainLayers, setWindX, snowFlakes, windX } from './render/window-view.js';
+import { init as init_window, bindFrame as bindFrame_window, cityCrop, NEON_ANCHORS, checkCssScaling, drawCityDirect, drawForegroundFrame, drawRoom, drawWindowView, droneLights, logCityRenderData, rainLayers, setWindX, snowFlakes, windX } from './render/window-view.js';
 import { init as init_props, bindFrame as bindFrame_props, drawAtmosphere, drawChair, drawClockAsset, drawCube, drawGuestbook, drawHeadphones, drawHifiRack, drawLamp, drawPlant, drawReactiveLighting, drawRecordPlayer, drawSpeakers, drawTV, drawTableAndProps } from './render/props.js';
 import { init as init_cinematic, bindFrame as bindFrame_cinematic, drawCinematicGradePass, drawFloorAndObjectPolishPass, drawMicroLifePass, drawTvCrtIntegrationPass, drawWindowGlassRichnessPass } from './render/cinematic.js';
 import { init as init_debug, bindFrame as bindFrame_debug, drawDebugLayout, drawScaleGuides, drawShadowAnchorDebug, formatDebugLine, getDebugRect } from './debug/layout-overlay.js';
 
-const VERSION = '3.1-STREAMLINE';
-const BUILD_STAMP = '3.1-STREAMLINE | 2026-12-18';
 const canvas = document.getElementById('c');
 let cx = canvas.getContext('2d');
 
@@ -257,12 +256,6 @@ grainTileCanvas.width  = 256;
 grainTileCanvas.height = 256;
 const ngx = grainTileCanvas.getContext('2d');
 
-// Chroma helper canvas
-const chromaCanvas = document.createElement('canvas');
-chromaCanvas.width  = RW;
-chromaCanvas.height = RH;
-const chx = chromaCanvas.getContext('2d');
-
 // Offscreen depth polish canvas
 const depthCanvas = document.createElement('canvas');
 depthCanvas.width  = RW;
@@ -434,8 +427,6 @@ try {
   const res=localStorage.getItem('hush.resolution');
   if(['720p','900p','1080p'].includes(res)) gfx.qualityMode=res;
 } catch {}
-
-// apartmentMoments built after cityLayers — see above
 
 // Reused every call — avoids a heap allocation per timeProfile() call.
 const _tp = { day: 0, sunset: 0, night: 1, neon: 1.0 };
@@ -812,13 +803,28 @@ const { renderMaterialPass, compositeMaterialResponse } = createMaterialPass({
   micro
 });
 
+const { renderDepthPolishPass } = createDepthPolishPass({
+  gfx,
+  layout,
+  RW,
+  RH,
+  dx,
+  depthCanvas,
+  configurePassCanvas,
+  resetPassContext,
+  timeProfile
+});
+
 const { renderColourGradePass, compositeColourGrade } = createColourGradePass({
   gfx,
   RW,
   RH,
   grx,
   gradeCanvas,
+  depthCanvas,
+  renderDepthPolishPass,
   cx: cxProxy,
+  scaledPx,
   configurePassCanvas,
   resetPassContext,
   timeProfile
@@ -877,19 +883,6 @@ function updateMicroMotion(dt) {
 }
 
 
-const { renderDepthPolishPass, compositeDepthPolish } = createDepthPolishPass({
-  gfx,
-  layout,
-  RW,
-  RH,
-  dx,
-  depthCanvas,
-  cx: cxProxy,
-  configurePassCanvas,
-  resetPassContext,
-  timeProfile
-});
-
 const { renderLensPass, compositeLensTreatment } = createLensPass({
   gfx,
   state,
@@ -900,6 +893,7 @@ const { renderLensPass, compositeLensTreatment } = createLensPass({
   glowCanvas,
   grainTileCanvas,
   ngx,
+  filmGrain: () => fxSettings.filmGrain,
   cx: cxProxy,
   scaledPx,
   configurePassCanvas,
@@ -1125,6 +1119,8 @@ function resetCtx() {
 
 // v3.1: frame cap (30fps default, 60 optional) and no rendering while hidden.
 // An ambient scene gains nothing from 144fps; this halves or better the work.
+const repaint = createRepaintGate();
+canvas.addEventListener('contextrestored', repaint.reset);
 let _lastFrameTs = 0;
 let _lastWorkMs = 0;
 // v3.1: exactly one animation frame is ever queued. It's cancelled when the
@@ -1141,6 +1137,7 @@ document.addEventListener('visibilitychange', () => {
     if (_rafId) { cancelAnimationFrame(_rafId); _rafId = 0; }
   } else {
     state.lastTs = 0; _lastFrameTs = 0;
+    repaint.reset(); // the browser may have dropped canvas contents meanwhile
     scheduleRender();
   }
 });
@@ -1188,6 +1185,23 @@ function render(ts) {
   if (updateContactPass) contactPassTimer = 0;
   if (updateHeavyPasses) heavyPassTimer = 0;
   if (updateLensPass) lensPassTimer = 0;
+  // Layers whose inputs have not changed keep their last painting.
+  const paint = { contact: false, air: false, wrap: false, material: false, reflection: false, grade: false };
+  if (updateContactPass || updateHeavyPasses) {
+    const { transitioning, ...lookSettings } = gfx;
+    const look = JSON.stringify([lookSettings, layout]);
+    if (updateContactPass) paint.contact = repaint.needs('contact', look);
+    if (updateHeavyPasses) {
+      const { day, sunset, night } = state.timeBlend;
+      const lamp = state.lampOn && lightStep(micro.lampWarmth);
+      const tv = state.tvOn && lightStep(micro.tvPulse);
+      paint.air = repaint.needs('air', look, Math.round(micro.hazeDriftX), Math.round(micro.hazeDriftY));
+      paint.wrap = repaint.needs('wrap', look, lamp, tv);
+      paint.material = repaint.needs('material', look, lightStep(micro.materialShimmer));
+      paint.reflection = repaint.needs('reflection', look, lamp, state.tvOn, state.musicOn, lightStep(micro.reflectionShimmer));
+      paint.grade = repaint.needs('grade', look, day.toFixed(2), sunset.toFixed(2), night.toFixed(2));
+    }
+  }
 
   const ssInfo = beginSupersampledRender();
 
@@ -1244,14 +1258,14 @@ function render(ts) {
     resetCtx(); compositeFn();
     if (afterComposite) afterComposite();
   };
-  runPass(updateContactPass, renderContactShadowPass, 'contactPreview',    shadowCanvas,     '#1a1a1f', compositeContactShadows, drawShadowAnchorDebug); // [1] multiply
-  runPass(updateHeavyPasses, renderAtmospherePass,    'atmospherePreview', airCanvas,        '#0b0b10', compositeAtmosphere);       // [2] screen + source-over
-  runPass(updateHeavyPasses, renderLightWrapPass,     'lightWrapPreview',  lightCanvas,      '#090910', compositeLightWrap);        // [3] screen + lighter
-  runPass(updateHeavyPasses, renderMaterialPass,      'materialPreview',   materialCanvas,   '#08080d', compositeMaterialResponse); // [4] screen
-  runPass(updateHeavyPasses, renderReflectionPass,    'reflectionsPreview',reflectionCanvas, '#07070c', compositeReflections);      // [5] screen + lighter
+  runPass(paint.contact,     renderContactShadowPass, 'contactPreview',    shadowCanvas,     '#1a1a1f', compositeContactShadows, drawShadowAnchorDebug); // [1] multiply
+  runPass(paint.air,         renderAtmospherePass,    'atmospherePreview', airCanvas,        '#0b0b10', compositeAtmosphere);       // [2] screen + source-over
+  runPass(paint.wrap,        renderLightWrapPass,     'lightWrapPreview',  lightCanvas,      '#090910', compositeLightWrap);        // [3] screen + lighter
+  runPass(paint.material,    renderMaterialPass,      'materialPreview',   materialCanvas,   '#08080d', compositeMaterialResponse); // [4] screen
+  runPass(paint.reflection,  renderReflectionPass,    'reflectionsPreview',reflectionCanvas, '#07070c', compositeReflections);      // [5] screen + lighter
   runPass(updateHeavyPasses, renderBloomPass,         'bloomPreview',      glowCanvas,       null,      compositeBloom);            // [6] screen
-  runPass(updateHeavyPasses, renderColourGradePass,   'gradePreview',      gradeCanvas,      '#101014', compositeColourGrade);      // [7] multiply/screen/soft-light
-  runPass(updateHeavyPasses, renderDepthPolishPass,   'depthPreview',      depthCanvas,      '#101014', compositeDepthPolish);      // [8] soft-light/overlay
+  runPass(paint.grade,       renderColourGradePass,   'gradePreview',      gradeCanvas,      '#101014', compositeColourGrade);      // [7] baked: multiply + lighter
+  runPass(false,             null,                    'depthPreview',      depthCanvas,      '#101014', () => {});                  // [8] painted and composited with [7]
   runPass(updateLensPass,    renderLensPass,          'lensPreview',       lensCanvas,       '#101014', compositeLensTreatment);    // [9] grain/chroma/halation
 
   resetCtx(); drawThemeTransitionOverlay();

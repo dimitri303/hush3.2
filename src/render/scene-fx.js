@@ -35,6 +35,7 @@ export const FX_LIST = [
   ['trains', 'TRAINS'],
   ['passingLight', 'PASSING LIGHTS'],
   ['neonSpill', 'NEON ON ROOM'],
+  ['filmGrain', 'FILM GRAIN'],
   ['glassReflect', 'ROOM IN GLASS'],
   ['condensation', 'CONDENSATION'],
   ['broadcasts', 'CITY BROADCASTS'],
@@ -394,6 +395,24 @@ export function drawWindowEndFx(cx, x, y, w, h, dt) {
   }
 }
 
+// Fades the reflection out downwards, and feathers the other three edges so it
+// never shows as a box on the table or floor.
+let _reflFeather = null;
+function reflFeather() {
+  if (_reflFeather) return _reflFeather;
+  _reflFeather = mk(192, 48);
+  const g = _reflFeather.getContext('2d');
+  const down = g.createLinearGradient(0, 0, 0, 48);
+  down.addColorStop(0, 'rgba(0,0,0,0)'); down.addColorStop(0.25, 'rgba(0,0,0,0.8)'); down.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = down; g.fillRect(0, 0, 192, 48);
+  g.globalCompositeOperation = 'destination-in';
+  const across = g.createLinearGradient(0, 0, 192, 0);
+  across.addColorStop(0, 'rgba(0,0,0,0)'); across.addColorStop(0.12, 'rgba(0,0,0,1)');
+  across.addColorStop(0.88, 'rgba(0,0,0,1)'); across.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = across; g.fillRect(0, 0, 192, 48);
+  return _reflFeather;
+}
+
 // ── Snow coming in through the open window ─────────────────────────────
 const inFlakes = [];
 let _flake = null;
@@ -534,9 +553,7 @@ export function drawRoomFx(cx, RW, RH, dt) {
     g.globalCompositeOperation = 'copy';
     g.drawImage(_refl, 0, 0);
     g.globalCompositeOperation = 'destination-in';
-    const fade = g.createLinearGradient(0, 0, 0, 48);
-    fade.addColorStop(0, 'rgba(0,0,0,1)'); fade.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = fade; g.fillRect(0, 0, 192, 48);
+    g.drawImage(reflFeather(), 0, 0);
     g.globalCompositeOperation = 'source-over';
     cx.save();
     cx.globalCompositeOperation = 'screen';
