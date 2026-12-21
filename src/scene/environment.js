@@ -1,3 +1,4 @@
+import { advanceFlightTraffic } from './flight-traffic.js';
 // v3.2 immersion pass: the shared environment.
 //
 // One place that decides what the world outside is doing, so the systems that
@@ -134,6 +135,7 @@ export function createEnvironment({ seed = 20261220, onThunder, onTrain } = {}) 
     nextTrain: 20,
     passing: [],       // light sweeps from traffic below: { p, dur, dir, warm, a }
     nextPass: 6, cars: [], nextCar: 0, reduced: false,
+    airCars: [], nextAirCar: 1.5,
     windowOpen: 0,
     time: 0,
     rng,
@@ -181,6 +183,7 @@ export function createEnvironment({ seed = 20261220, onThunder, onTrain } = {}) 
     env.night = inp.night;
     env.routine = routineAt(inp.cityRoutine === false ? 22 : inp.hour);
     env.reduced = !!inp.reduced;
+    advanceFlightTraffic(env, dt, inp.flyingCars !== false);
     env.windowOpen = inp.windowOpen || 0;
     const w = inp.weather || {};
     env.raining = !!(w.rain || w.thunderstorm);
@@ -281,6 +284,8 @@ export function createEnvironment({ seed = 20261220, onThunder, onTrain } = {}) 
       }
       if (car.pass) {
         car.pass.p = (progress - car.pass.start) / 0.24;
+        car.pass.x = car.x;
+        car.pass.speed = car.v / 0.24;
         if (car.pass.p < 1) env.passing.push(car.pass);
       }
     }

@@ -1,4 +1,5 @@
-import { createFoley, createCitySoundClock } from './foley.js';
+import { createFoley } from './foley.js';
+import { createCitySoundTracker } from './city-sound.js';
 import { advanceHifi, createMeters } from './hifi-motion.js';
 import { exposedTrain, carPitch } from '../scene/districts.js';
 // ── Hush OS Audio Engine ──────────────────────────────
@@ -36,7 +37,13 @@ let weatherBus  = null;
 let cityBus     = null;
 let cyberBus    = null;
 let samples = null;
-const citySoundClock = createCitySoundClock();
+const citySounds = createCitySoundTracker();
+const cityPlayback = {
+  start: (cue, spatial, offset) => samples?.play(cue.key, _cityWinLp, {group: 'city', spatial, rate: cue.rate, offset}),
+  stop: () => samples?.stop('city'),
+  isPlaying: () => !!samples?.isPlaying('city'),
+  update: (spatial) => samples?.updateSpatial('city', spatial),
+};
 let roomBus     = null; // v3.2: object sounds only
 let _rainWin    = null; // v3.2: rain level through the window, follows the pane
 
@@ -704,7 +711,7 @@ function _stopTrain(id, n) {
 // traffic play, but never leave a passing train looping or the traffic panned.
 export function releaseMovingAudio() {
   samples?.stop('city');
-  if (actx) citySoundClock.reset(actx.currentTime);
+  if (actx) citySounds.reset(actx.currentTime, cityPlayback);
   for (const [id, n] of _trainNodes) _stopTrain(id, n);
   if (_city) {
     _setTarget(_city.level.gain, envAudioDebug.layers.traffic ? 0.9 : 0, 0.4);
@@ -715,7 +722,7 @@ export function releaseMovingAudio() {
 let _fx = {};
 export function setAudioFx(fx) { _fx = fx; }
 
-export function updateEnvironmentAudio(env, state) {
+export function updateEnvironmentAudio(env, state, events) {
   if (!actx || actx.state !== 'running') return;
   if (!_city) _syncCity();
   _traffic(env);
@@ -751,9 +758,12 @@ export function updateEnvironmentAudio(env, state) {
   if (_city) _trains(env, open);
   // New city pass-by samples share the existing window filter and City volume.
   const cityEnabled = _fx.citySoundEvents !== false && !document.hidden && _vol.city > 0 && _vol.master > 0;
-  if (!cityEnabled) samples?.stop('city');
-  const cue = citySoundClock.tick(now, cityEnabled, samples?.isPlaying('city'));
-  if (cue) samples?.play(cue, _cityWinLp, {group: 'city', moving: true, direction: Math.random() < 0.5 ? -1 : 1});
+  citySounds.tick({
+    now, enabled: cityEnabled,
+    flights: _fx.flyingCars === false ? [] : env.airCars,
+    passes: _fx.passingLight === false ? [] : env.passing,
+    response: _fx.response && _fx.rareEvents && !env.reduced ? events?.get('response') : null,
+  }, cityPlayback);
 }
 
 // Short station signatures only at tune-in. No scheduled interruptions.

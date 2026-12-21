@@ -9,6 +9,10 @@ export const FOLEY = {
   needle: ['assets/sfx/needle-drop.mp3', 0.35, -0.10],
   siren: ['assets/sfx/police-siren.mp3', 0.32, 0],
   flyby: ['assets/sfx/vehicle-flyby.mp3', 0.30, 0],
+  flybyLight: ['assets/sfx/flyby-light.mp3', 0.30, 0],
+  flybyHeavy: ['assets/sfx/flyby-heavy.mp3', 0.30, 0],
+  sirenAlt: ['assets/sfx/siren-alternate.mp3', 0.28, 0],
+  streetPass: ['assets/sfx/street-pass.mp3', 0.26, 0],
 };
 
 export function createFoley(ctx) {
@@ -19,30 +23,35 @@ export function createFoley(ctx) {
     if (!res.ok) throw new Error('Foley HTTP ' + res.status);
     buffers.set(key, await ctx.decodeAudioData(await res.arrayBuffer()));
   }));
-  function play(key, dest, { group = key, moving = false, at = 0, direction = 1 } = {}) {
+  function play(key, dest, { group = key, moving = false, at = 0, direction = 1, spatial = null, rate = 1, offset = 0 } = {}) {
     const buffer = buffers.get(key);
     if (!buffer || !dest || ctx.state !== 'running') return false;
     stop(group);
     const src = ctx.createBufferSource();
     src.buffer = buffer;
+    if (src.playbackRate) src.playbackRate.value = rate;
     const g = ctx.createGain();
     const [, level, position] = FOLEY[key];
     const when = ctx.currentTime + at;
-    g.gain.value = level;
-    src.connect(g);
+    g.gain.value = level * (spatial?.gain ?? 1);
+    const filter = spatial ? ctx.createBiquadFilter() : null;
+    if (filter) {
+      filter.type = 'lowpass'; filter.frequency.value = spatial.cutoff;
+      filter.Q.value = 0.5; src.connect(filter); filter.connect(g);
+    } else src.connect(g);
     const pan = ctx.createStereoPanner?.();
     if (pan) {
       g.connect(pan); pan.connect(dest);
-      pan.pan.value = moving ? -0.6 * direction : position;
-      if (moving) pan.pan.linearRampToValueAtTime(0.6 * direction, when + buffer.duration);
+      pan.pan.value = spatial?.pan ?? (moving ? -0.6 * direction : position);
+      if (moving && !spatial) pan.pan.linearRampToValueAtTime(0.6 * direction, when + buffer.duration);
     } else g.connect(dest);
-    const voice = { src, g, pan };
+    const voice = { src, g, pan, filter, level };
     active.set(group, voice);
     src.onended = () => {
-      src.disconnect(); g.disconnect(); pan?.disconnect();
+      src.disconnect(); filter?.disconnect(); g.disconnect(); pan?.disconnect();
       if (active.get(group) === voice) active.delete(group);
     };
-    src.start(when);
+    src.start(when, Math.min(offset, Math.max(0, buffer.duration - 0.01)));
     return true;
   }
   function stop(group) {
@@ -54,25 +63,13 @@ export function createFoley(ctx) {
     voice.g.gain.setTargetAtTime(0, t, 0.015);
     try { voice.src.stop(t + 0.07); } catch {}
   }
-  return { play, stop, loading, isPlaying: (group) => active.has(group) };
-}
-
-// One city sound at a time, with independently jittered, long cooldowns.
-// Use the audio clock, not the render frame count.
-export function createCitySoundClock(random = Math.random) {
-  let next = null;
-  let sirenAfter = null;
-  function reset(now) {
-    next = now + 50 + random() * 70;
-    sirenAfter = now + 150 + random() * 180;
+  function updateSpatial(group, spatial) {
+    const voice = active.get(group);
+    if (!voice?.filter) return;
+    const t = ctx.currentTime;
+    voice.g.gain.setTargetAtTime(voice.level * spatial.gain, t, 0.12);
+    voice.pan?.pan.setTargetAtTime(spatial.pan, t, 0.12);
+    voice.filter.frequency.setTargetAtTime(spatial.cutoff, t, 0.14);
   }
-  function tick(now, enabled, busy) {
-    if (!enabled || next === null) { reset(now); return null; }
-    if (busy || now < next) return null;
-    const siren = now >= sirenAfter && random() < 0.65;
-    if (siren) sirenAfter = now + 240 + random() * 360;
-    next = now + 65 + random() * 150;
-    return siren ? 'siren' : 'flyby';
-  }
-  return { tick, reset };
+  return { play, stop, updateSpatial, loading, isPlaying: (group) => active.has(group) };
 }

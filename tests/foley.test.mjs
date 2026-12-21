@@ -1,32 +1,95 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createCitySoundClock, FOLEY } from '../src/audio/foley.js';
+import { FOLEY } from '../src/audio/foley.js';
+import { createCitySoundTracker, citySpatial } from '../src/audio/city-sound.js';
+import { advanceFlightTraffic } from '../src/scene/flight-traffic.js';
 
-test('the city has a quiet start, spaced events and a long siren cooldown', () => {
-  const clock = createCitySoundClock(() => 0);
-  assert.equal(clock.tick(0, true, false), null);
-  assert.equal(clock.tick(49, true, false), null);
-  assert.equal(clock.tick(50, true, false), 'flyby');
-  assert.equal(clock.tick(115, true, true), null);
-  assert.equal(clock.tick(115, true, false), 'flyby');
-  assert.equal(clock.tick(180, true, false), 'siren');
-  assert.equal(clock.tick(245, true, false), 'flyby');
-  assert.equal(clock.tick(310, true, false), 'flyby');
-  assert.equal(clock.tick(375, true, false), 'flyby');
-  assert.equal(clock.tick(440, true, false), 'siren');
+const mockPlayback = () => {
+  const log = [];
+  let playing = false;
+  return {log, isPlaying: () => playing,
+    start(cue, spatial) { playing = true; log.push(['start', cue, spatial]); return true; },
+    update(spatial) { log.push(['update', spatial]); },
+    stop() { playing = false; log.push(['stop']); }};
+};
+
+test('no city sound without a visual source; a passing car drives pan and ends when removed', () => {
+  const clock = createCitySoundTracker(() => 0), playback = mockPlayback();
+  const frame = (now, flights = []) => clock.tick({now, enabled: true, flights}, playback);
+  frame(0); frame(120);
+  assert.equal(playback.log.length, 0);
+  const car = {x: 0.42, dir: 1, spd: 0.02, size: 2};
+  frame(121, [car]);
+  assert.equal(playback.log[0][1].kind, 'flight');
+  assert.ok(playback.log[0][2].pan < 0);
+  car.x = 0.5; frame(122, [car]);
+  assert.equal(playback.log.at(-1)[1].pan, 0);
+  car.x = 0.57; frame(123, [car]);
+  assert.ok(playback.log.at(-1)[1].pan > 0);
+  frame(124);
+  assert.equal(playback.log.at(-1)[0], 'stop');
+  frame(999, [car]); // same source is never repeated
+  assert.equal(playback.log.filter(e => e[0] === 'start').length, 1);
 });
 
-test('turning city effects off resets the quiet start instead of queuing events', () => {
-  const clock = createCitySoundClock(() => 0);
-  clock.tick(0, true, false);
-  assert.equal(clock.tick(100, false, false), null);
-  assert.equal(clock.tick(101, true, false), null);
-  assert.equal(clock.tick(150, true, false), 'flyby');
+test('response siren follows the actual street beacon, takes priority, and stops on disable', () => {
+  const clock = createCitySoundTracker(() => 0), playback = mockPlayback();
+  clock.tick({now: 0, enabled: true}, playback);
+  const car = {x: 0.42, dir: 1, spd: 0.02, size: 2};
+  clock.tick({now: 40, enabled: true, flights: [car]}, playback);
+  const response = {t: 1.2, dur: 20};
+  clock.tick({now: 41, enabled: true, flights: [car], response}, playback);
+  assert.equal(playback.log.at(-2)[0], 'stop');
+  assert.equal(playback.log.at(-1)[1].kind, 'response');
+  response.t = 10;
+  clock.tick({now: 50, enabled: true, response}, playback);
+  assert.equal(playback.log.at(-1)[1].pan, 0);
+  clock.tick({now: 51, enabled: false, response}, playback);
+  assert.equal(playback.log.at(-1)[0], 'stop');
+  clock.tick({now: 52, enabled: true, response}, playback);
+  assert.equal(playback.log.filter(x=>x[0]==='start').length, 2);
 });
 
-test('all eight assets are unique, with conservative gain and spatial positions', () => {
-  assert.equal(Object.keys(FOLEY).length, 8);
-  assert.equal(new Set(Object.values(FOLEY).map(v => v[0])).size, 8);
+test('consecutive flying vehicles vary the recording and distance is bounded', () => {
+  const clock = createCitySoundTracker(() => 0), playback = mockPlayback();
+  clock.tick({now: 0, enabled: true}, playback);
+  const a = {x: 0.42, dir: 1, spd: 0.02, size: 1.1};
+  clock.tick({now: 40, enabled: true, flights: [a]}, playback);
+  clock.tick({now: 50, enabled: true}, playback);
+  const b = {x: 0.58, dir: -1, spd: 0.02, size: 2.3};
+  clock.tick({now: 100, enabled: true, flights: [b]}, playback);
+  const [first, second] = playback.log.filter(x=>x[0]==='start').map(x=>x[1]);
+  assert.notEqual(first.key, second.key);
+  assert.ok(second.near > first.near && second.near <= 0.66);
+  a.x = b.x = 0.5;
+  assert.ok(citySpatial(second).gain > citySpatial(first).gain);
+  assert.ok(citySpatial(second).gain < 0.6);
+});
+
+test('street tyre pass follows shared street traffic and stops as the pass ends', () => {
+  const tracker = createCitySoundTracker(() => 0), playback = mockPlayback();
+  tracker.tick({now: 0, enabled: true}, playback);
+  const pass = {p: 0.08, x: 0.37, dir: 1, speed: 0.2};
+  tracker.tick({now: 31, enabled: true, passes: [pass]}, playback);
+  assert.equal(playback.log.at(-1)[1].key, 'streetPass');
+  tracker.tick({now: 32, enabled: true, passes: []}, playback);
+  assert.equal(playback.log.at(-1)[0], 'stop');
+});
+
+test('flight movement advances once in shared simulation and disabling clears it', () => {
+  const env = {airCars:[], nextAirCar:0};
+  advanceFlightTraffic(env, 0.1, true, () => 0);
+  assert.equal(env.airCars.length, 1);
+  const x = env.airCars[0].x;
+  advanceFlightTraffic(env, 0.1, true, () => 0);
+  assert.ok(env.airCars[0].x > x);
+  advanceFlightTraffic(env, 0.1, false, () => 0);
+  assert.equal(env.airCars.length, 0);
+});
+
+test('all twelve assets are unique, with conservative gain and spatial positions', () => {
+  assert.equal(Object.keys(FOLEY).length, 12);
+  assert.equal(new Set(Object.values(FOLEY).map(v => v[0])).size, 12);
   for (const [, gain, pan] of Object.values(FOLEY)) {
     assert.ok(gain > 0 && gain < 0.5);
     assert.ok(Math.abs(pan) <= 1);
@@ -43,9 +106,10 @@ test('samples decode once, route to the chosen bus, replace a group and clean up
     state: 'running', currentTime: 1,
     decodeAudioData: async () => ({ duration: 2 }),
     createGain: () => ({ ...node(), gain: param() }),
+    createBiquadFilter: () => ({ ...node(), frequency: param(), Q: param() }),
     createStereoPanner: () => ({ ...node(), pan: param() }),
     createBufferSource() {
-      const src = { ...node(), start() {}, stop() { this.stopped = true; } };
+      const src = { ...node(), playbackRate: param(), start() {}, stop() { this.stopped = true; } };
       sources.push(src); return src;
     },
   };
@@ -60,8 +124,10 @@ test('samples decode once, route to the chosen bus, replace a group and clean up
     assert.equal(sources[0].stopped, true);
     sources[0].onended();
     assert.equal(samples.isPlaying('window'), true);
-    assert.equal(samples.play('siren', outside, {group: 'city', moving: true}), true);
-    assert.equal(sources[2].target.target.target, outside);
+    assert.equal(samples.play('siren', outside, {group: 'city', spatial:{gain:0.2,pan:-0.3,cutoff:1000},rate:0.8}), true);
+    assert.equal(sources[2].target.target.target.target, outside);
+    assert.equal(sources[2].playbackRate.value,0.8);
+    samples.updateSpatial('city',{gain:0.3,pan:0.2,cutoff:1400});
     samples.stop('city');
     assert.equal(sources[2].stopped, true);
     assert.equal(samples.isPlaying('city'), false);

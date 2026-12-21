@@ -41,6 +41,26 @@
       "name": "needle-drop",
       "generationId": "7ioGgAcBOmM3cWKJZDxT",
       "duration": 2
+    },
+    {
+      "name": "flyby-light",
+      "generationId": "Whuy0K7KBAUMpIyTgtGj",
+      "duration": 8
+    },
+    {
+      "name": "flyby-heavy",
+      "generationId": "cGgMfsJajW6p3B9vUJKj",
+      "duration": 10
+    },
+    {
+      "name": "siren-alternate",
+      "generationId": "5ulygpksHdYct6rmagZu",
+      "duration": 18
+    },
+    {
+      "name": "street-pass",
+      "generationId": "etxQ53jYR0Lw4VjFbHdF",
+      "duration": 7
     }
   ]
 }

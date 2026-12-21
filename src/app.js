@@ -682,7 +682,7 @@ function updateEnvironment(dt) {
   const hour = envDebug.hourOverride ?? (state.currentMinutes / 60);
   env.update(dt, {
     hour, night, weather: state.weather, windowOpen: state.winAnim,
-    trains: fxSettings.trains, cityRoutine: fxSettings.cityRoutine, reduced: prefersReducedMotion(),
+    trains: fxSettings.trains, flyingCars: fxSettings.flyingCars, cityRoutine: fxSettings.cityRoutine, reduced: prefersReducedMotion(),
   });
   const watching = state.tvOn && state.tvCh===3;
   broadcast.still=env.reduced;
